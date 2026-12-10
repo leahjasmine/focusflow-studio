@@ -1,0 +1,16 @@
+build_obj/
+x64/
+Debug/
+Release/
+.vs/
+*.obj
+*.o
+*.pdb
+*.ilk
+*.exe
+*.manifest
+*.user
+Makefile.win
+FocusFlowStudio_private.*
+*.csv
+

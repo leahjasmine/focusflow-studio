@@ -1,0 +1,235 @@
+#include "../include/FileStorage.h"
+#include "../include/Exceptions.h"
+#include "../include/StringUtils.h"
+#include <windows.h>
+#include <fstream>
+
+namespace FocusFlow {
+
+bool FileStorage::fileExists(const std::string& path) {
+    std::wstring wp = StringUtils::toWide(path);
+    DWORD attr = GetFileAttributesW(wp.c_str());
+    return (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY));
+}
+
+void FileStorage::ensureParentDir(const std::string& path) {
+    size_t pos = path.find_last_of("\\/");
+    if (pos != std::string::npos) {
+        std::string dir = path.substr(0, pos);
+        if (!dir.empty()) {
+            CreateDirectoryW(StringUtils::toWide(dir).c_str(), nullptr);
+        }
+    }
+}
+
+void FileStorage::saveTasks(const std::string& path,
+                            const std::vector<std::unique_ptr<StudyTask>>& tasks) {
+    ensureParentDir(path);
+    std::ofstream fout(path.c_str(), std::ios::out | std::ios::trunc | std::ios::binary);
+    if (!fout.is_open()) {
+        throw FileStorageException("无法打开任务存档文件进行写入: " + path);
+    }
+
+    fout << "# FOCUSFLOW_TASKS_V1\n";
+    for (const auto& t : tasks) {
+        if (!t) continue;
+        // Kind|ID|Title|SubjectTag|TargetPomos|CompletedPomos|TotalMins|Finished|Extra
+        fout << static_cast<int>(t->getKind()) << "|"
+             << t->getId() << "|"
+             << StringUtils::escapeField(t->getTitle()) << "|"
+             << StringUtils::escapeField(t->getSubjectTag()) << "|"
+             << t->getTargetPomodoros() << "|"
+             << t->getCompletedPomodoros() << "|"
+             << t->getTotalMinutes() << "|"
+             << (t->isFinished() ? 1 : 0) << "|"
+             << t->serializeExtra() << "\n";
+    }
+    if (fout.fail()) {
+        throw FileStorageException("写入任务文件流时发生磁盘 I/O 异常: " + path);
+    }
+}
+
+std::vector<std::unique_ptr<StudyTask>> FileStorage::loadTasks(const std::string& path) {
+    std::ifstream fin(path.c_str(), std::ios::in | std::ios::binary);
+    if (!fin.is_open()) {
+        throw FileStorageException("无法打开学习任务数据文件（文件不存在或路径错误）: " + path);
+    }
+
+    std::vector<std::unique_ptr<StudyTask>> list;
+    std::string line;
+    int lineNo = 0;
+
+    while (std::getline(fin, line)) {
+        ++lineNo;
+        std::string trimmed = StringUtils::trimUtf8(line);
+        if (trimmed.empty() || trimmed[0] == '#') continue;
+
+        auto cols = StringUtils::split(trimmed, '|');
+        if (cols.size() < 9) {
+            throw FileStorageException("任务存档第 " + std::to_string(lineNo) + " 行格式损坏（列数不足 9 列）");
+        }
+
+        try {
+            int kind       = std::stoi(cols[0]);
+            int id         = std::stoi(cols[1]);
+            std::wstring title = StringUtils::unescapeField(cols[2]);
+            std::wstring tag   = StringUtils::unescapeField(cols[3]);
+            int targetP    = std::stoi(cols[4]);
+            int doneP      = std::stoi(cols[5]);
+            int mins       = std::stoi(cols[6]);
+            bool finFlag   = (cols[7] == "1");
+
+            std::unique_ptr<StudyTask> ptr;
+            if (kind == static_cast<int>(TaskKind::ExamSubject)) {
+                ptr = std::make_unique<ExamSubjectTask>(
+                    title, tag, targetP, StringUtils::unescapeField(cols[8]), doneP, mins, finFlag);
+            } else if (kind == static_cast<int>(TaskKind::DailyHabit)) {
+                ptr = std::make_unique<DailyHabitTask>(
+                    title, tag, targetP, std::stoi(cols[8]), doneP, mins, finFlag);
+            } else if (kind == static_cast<int>(TaskKind::MockPaper)) {
+                ptr = std::make_unique<MockPaperTask>(
+                    title, tag, targetP, std::stoi(cols[8]), doneP, mins, finFlag);
+            } else {
+                throw FileStorageException("任务存档第 " + std::to_string(lineNo) + " 行存在未知任务类型编号");
+            }
+
+            ptr->assignPersistedId(id);
+            list.push_back(std::move(ptr));
+        } catch (const FocusException&) {
+            throw;
+        } catch (const std::exception& ex) {
+            throw FileStorageException("解析任务存档第 " + std::to_string(lineNo) + " 行数值异常: " + ex.what());
+        }
+    }
+    return list;
+}
+
+void FileStorage::saveHistory(const std::string& path,
+                              const std::vector<FocusSessionRecord>& records) {
+    ensureParentDir(path);
+    std::ofstream fout(path.c_str(), std::ios::out | std::ios::trunc | std::ios::binary);
+    if (!fout.is_open()) {
+        throw FileStorageException("无法写入专注打卡历史文件: " + path);
+    }
+
+    fout << "# FOCUSFLOW_HISTORY_V1\n";
+    for (const auto& r : records) {
+        fout << StringUtils::escapeField(r.finishedAt) << "|"
+             << StringUtils::escapeField(r.sceneName) << "|"
+             << StringUtils::escapeField(r.taskTitle) << "|"
+             << StringUtils::escapeField(r.subjectTag) << "|"
+             << r.durationMinutes << "|"
+             << r.earnedPoints << "\n";
+    }
+}
+
+std::vector<FocusSessionRecord> FileStorage::loadHistory(const std::string& path) {
+    std::ifstream fin(path.c_str(), std::ios::in | std::ios::binary);
+    if (!fin.is_open()) {
+        throw FileStorageException("无法打开专注历史流水文件: " + path);
+    }
+
+    std::vector<FocusSessionRecord> records;
+    std::string line;
+    while (std::getline(fin, line)) {
+        std::string trimmed = StringUtils::trimUtf8(line);
+        if (trimmed.empty() || trimmed[0] == '#') continue;
+        auto cols = StringUtils::split(trimmed, '|');
+        if (cols.size() < 6) continue;
+
+        FocusSessionRecord rec;
+        rec.finishedAt      = StringUtils::unescapeField(cols[0]);
+        rec.sceneName       = StringUtils::unescapeField(cols[1]);
+        rec.taskTitle       = StringUtils::unescapeField(cols[2]);
+        rec.subjectTag      = StringUtils::unescapeField(cols[3]);
+        rec.durationMinutes = std::stoi(cols[4]);
+        rec.earnedPoints    = std::stoi(cols[5]);
+        records.push_back(rec);
+    }
+    return records;
+}
+
+void FileStorage::saveConfig(const std::string& path, const UserRoomConfig& cfg) {
+    ensureParentDir(path);
+    std::ofstream fout(path.c_str(), std::ios::out | std::ios::trunc | std::ios::binary);
+    if (!fout.is_open()) return;
+
+    fout << cfg.activeSceneIndex << "|"
+         << cfg.defaultFocusMinutes << "|"
+         << cfg.totalFocusPoints << "|"
+         << cfg.totalPomodoroCount << "|"
+         << StringUtils::escapeField(cfg.examDate) << "\n";
+}
+
+UserRoomConfig FileStorage::loadConfig(const std::string& path) {
+    UserRoomConfig cfg;
+    std::ifstream fin(path.c_str(), std::ios::in | std::ios::binary);
+    if (!fin.is_open()) return cfg;
+
+    std::string line;
+    if (std::getline(fin, line)) {
+        auto cols = StringUtils::split(StringUtils::trimUtf8(line), '|');
+        if (cols.size() >= 5) {
+            try {
+                cfg.activeSceneIndex    = std::stoi(cols[0]);
+                cfg.defaultFocusMinutes = std::stoi(cols[1]);
+                cfg.totalFocusPoints    = std::stoi(cols[2]);
+                cfg.totalPomodoroCount  = std::stoi(cols[3]);
+                cfg.examDate            = StringUtils::unescapeField(cols[4]);
+            } catch (...) {}
+        }
+    }
+    return cfg;
+}
+
+static std::string csvCell(const std::wstring& s) {
+    std::string u = StringUtils::toUtf8(s);
+    std::string res = "\"";
+    for (char c : u) {
+        if (c == '"') res += "\"\"";
+        else if (c != '\r') res += c;
+    }
+    res += "\"";
+    return res;
+}
+
+void FileStorage::exportReportCsv(const std::string& csvPath,
+                                  const std::vector<std::unique_ptr<StudyTask>>& tasks,
+                                  const std::vector<FocusSessionRecord>& records) {
+    ensureParentDir(csvPath);
+    std::ofstream fout(csvPath.c_str(), std::ios::out | std::ios::trunc | std::ios::binary);
+    if (!fout.is_open()) {
+        throw FileStorageException("无法创建或导出 CSV 考研专注报表（可能被 Excel 占用）: " + csvPath);
+    }
+
+    const unsigned char bom[] = {0xEF, 0xBB, 0xBF};
+    fout.write(reinterpret_cast<const char*>(bom), 3);
+
+    fout << "【一、考研学习任务进度清单】\r\n";
+    fout << "任务ID,任务类型,科目#标签,任务内容,已完成番茄,目标番茄,累计分钟,状态,多态进度摘要\r\n";
+    for (const auto& t : tasks) {
+        if (!t) continue;
+        fout << t->getId() << ","
+             << csvCell(t->getKindName()) << ","
+             << csvCell(t->getSubjectTag()) << ","
+             << csvCell(t->getTitle()) << ","
+             << t->getCompletedPomodoros() << ","
+             << t->getTargetPomodoros() << ","
+             << t->getTotalMinutes() << ","
+             << csvCell(t->isFinished() ? L"已完成" : L"进行中") << ","
+             << csvCell(t->getProgressSummary()) << "\r\n";
+    }
+
+    fout << "\r\n【二、番茄钟专注打卡历史流水】\r\n";
+    fout << "打卡完成时间,自习室场景,专注科目,专注任务,时长(分钟),场景加成能量分\r\n";
+    for (const auto& r : records) {
+        fout << csvCell(r.finishedAt) << ","
+             << csvCell(r.sceneName) << ","
+             << csvCell(r.subjectTag) << ","
+             << csvCell(r.taskTitle) << ","
+             << r.durationMinutes << ","
+             << r.earnedPoints << "\r\n";
+    }
+}
+
+} // namespace FocusFlow
