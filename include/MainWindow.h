@@ -12,19 +12,25 @@
 
 namespace FocusFlow {
 
-enum class RightListMode {
-    Tasks    = 0, // 考研冲刺任务清单
-    History  = 1, // 专注打卡历史流水
-    Playlist = 2  // 五月天音乐小木屋歌单
+/**
+ * @brief 顶层页面路由枚举
+ * HomeStage   = 100% 全窗口沉浸式多巴胺自习室 / 五月天音乐小木屋主界面（无右侧杂乱表单打扰）
+ * SettingsHub = 点击右上角「任务与设置」按钮后滑入的 Apple 系统设置风独立控制中心界面
+ */
+enum class AppPage {
+    HomeStage   = 0,
+    SettingsHub = 1
 };
 
 /**
- * @brief FocusFlow Studio v2.0 主窗口类
- * 融合“美式多巴胺拼贴艺术”与“Apple macOS 空间毛玻璃 Bento 卡片”高级质感：
- * - 左栏：大圆角多巴胺拼贴舞台 + 60FPS 五场景水平轮播 + 五月天小木屋 3D 推门进屋听歌交互 + 苹果毛玻璃悬浮控制舱
- * - 右栏：Apple Bento 纯白圆角卡片群 + 5 枚美式模切拼贴场景切换 Logo + iOS 分段时长器 +
- *         GDI+ 自绘圆角原生 BUTTON 按钮组 (BS_OWNERDRAW) + 34px 高行距定制化原生列表 (SysListView32)
+ * @brief 独立设置中心页内的分栏 Tab
  */
+enum class SettingsTab {
+    Tasks    = 0, // 考研冲刺任务管理
+    Playlist = 1, // 五月天小木屋歌单与本地 MP3 导入
+    History  = 2  // 专注打卡流水与番茄参数设置
+};
+
 class MainWindow {
 public:
     explicit MainWindow(StudyRoomManager& manager);
@@ -44,30 +50,35 @@ private:
     HMENU buildMenuBar();
     void initControls(HWND hwnd);
     void layoutControls(int clientW, int clientH);
+    void syncChildControlsVisibility();
     void refreshListView();
 
-    // 60FPS 动画帧更新（轮播平滑位移 + 小木屋 3D 推门缓动 + 粒子律动）与 1Hz 秒脉冲
+    // 页面丝滑切换（主界面 <-> 独立设置页）
+    void navigateToPage(AppPage targetPage, SettingsTab targetTab = SettingsTab::Tasks);
+
+    // 60FPS 动画脉冲 + 1Hz 番茄钟秒脉冲
     void onAnimTick();
     void onPomodoroSecondTick();
     void glideToScene(int sceneIndex, int directionHint = 0);
     void toggleCabinDoor();
 
-    // GDI+ 界面绘制
+    // GDI+ 双缓冲渲染
     void onPaint(HDC hdc);
-    void drawStageCard(Gdiplus::Graphics& g, const Gdiplus::RectF& cardRc);
-    void drawStudyFloatingDock(Gdiplus::Graphics& g, const Gdiplus::RectF& dockRc, const ScenePalette& pal);
-    void drawMusicCabinFloatingDock(Gdiplus::Graphics& g, const Gdiplus::RectF& dockRc);
-    void drawRightBentoWorkspace(Gdiplus::Graphics& g, const Gdiplus::RectF& rightArea);
+    void drawFullImmersiveHome(Gdiplus::Graphics& g, int w, int h, float slideOffsetX);
+    void drawHomeStudyDock(Gdiplus::Graphics& g, const Gdiplus::RectF& dockRc, const ScenePalette& pal);
+    void drawHomeCabinMusicDock(Gdiplus::Graphics& g, const Gdiplus::RectF& dockRc);
+
+    void drawFullSettingsPage(Gdiplus::Graphics& g, int w, int h, float slideOffsetX);
     void drawOwnerDrawButton(const DRAWITEMSTRUCT* dis);
     LRESULT handleListViewCustomDraw(LPNMLVCUSTOMDRAW lvcd);
 
-    // 交互与命令分发
+    // 交互分发
     void onMouseMove(int x, int y);
     void onLButtonDown(int x, int y);
     void onCommand(int cmdId);
     void onListViewNotify(LPNMHDR nmhdr);
 
-    // 业务动作
+    // 业务操作
     void actionQuickAddTask();
     void actionCompleteCurrentPomodoro();
     void actionToggleTaskDone();
@@ -78,7 +89,7 @@ private:
     void actionExportCsv();
     void actionImportLocalMusic();
 
-    // 答辩现场一键异常演示（涵盖非法输入、文件打开失败、下标越界、多媒体播放异常）
+    // 答辩异常一键演示
     void demoInvalidInputException();
     void demoFileOpenException();
     void demoOutOfBoundsException();
@@ -89,33 +100,36 @@ private:
     MusicPlayer musicPlayer_;
 
     HWND hwnd_;
+    // 以下原生控件仅在 SettingsHub（独立设置页）激活时显示，主界面保持 100% 纯净画布！
     HWND edtQuickTask_;
     HWND listView_;
     HIMAGELIST rowHeightImgList_;
     HWND btnAddTask_;
     HWND btnDoneTask_;
     HWND btnDelTask_;
-    HWND btnSwitchList_;
+    HWND btnExtraAction_;
 
     HFONT hFontUi_;
     HFONT hFontEdit_;
     HBRUSH hInputBgBrush_;
 
+    // 页面路由与平滑转场进度 (0.0 = HomeStage, 1.0 = SettingsHub)
+    AppPage currentPage_;
+    SettingsTab settingsTab_;
+    float pageTransition_;
+
+    // 舞台轮播与小木屋推门动画状态
     float animTimeSec_;
     float carouselCurrentPos_;
     float carouselTargetPos_;
     bool autoCarouselDemo_;
     float autoSlideCooldown_;
-
-    // 五月天小木屋推门状态 (0.0=门外, 1.0=推门进入屋内)
     float cabinDoorCurrent_;
     float cabinDoorTarget_;
 
     std::wstring activeTagFilter_;
     std::wstring selectedQuickTag_;
-    RightListMode listMode_;
     int hoveredZoneId_;
-    int hoveredBtnCtrlId_;
     bool syncingList_;
 
     std::vector<HitZone> hitZones_;

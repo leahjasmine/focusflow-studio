@@ -20,6 +20,9 @@ enum CmdIds {
     IDM_FILE_SAVE         = 4004,
     IDM_FILE_EXIT         = 4005,
 
+    IDM_VIEW_HOME         = 4008,
+    IDM_VIEW_SETTINGS     = 4009,
+
     IDM_SCENE_0           = 4010,
     IDM_SCENE_1           = 4011,
     IDM_SCENE_2           = 4012,
@@ -41,54 +44,62 @@ enum CmdIds {
 
     IDM_HELP_ABOUT        = 4040,
 
-    // 右侧原生子控件 ID
+    // 独立设置页内的原生子控件 ID
     IDC_QUICK_TASK_EDIT   = 4101,
     IDC_TASK_LISTVIEW     = 4102,
     IDC_BTN_ADD_TASK      = 4103,
     IDC_BTN_DONE_TASK     = 4104,
     IDC_BTN_DEL_TASK      = 4105,
-    IDC_BTN_TOGGLE_VIEW   = 4106
+    IDC_BTN_EXTRA_ACTION  = 4106
 };
 
 enum ZoneIds {
-    ZONE_STAGE_PREV        = 5001,
-    ZONE_STAGE_NEXT        = 5002,
-    ZONE_STAGE_HERO_CENTER = 5003, // 点击舞台中央小木屋直接推门/掩门！
-    ZONE_STAGE_START_PAUSE = 5004,
-    ZONE_STAGE_FINISH_NOW  = 5005,
-    ZONE_STAGE_RESET       = 5006,
-    ZONE_STAGE_AUTOGLIDE   = 5007,
-    ZONE_EXAM_COUNTDOWN    = 5008,
+    // ===== 主界面 (HomeStage) 交互热区 =====
+    ZONE_HOME_OPEN_SETTINGS = 5001, // 右上角「任务与设置中心」入口按钮
+    ZONE_HOME_OPEN_PLAYLIST = 5002, // 一键进入设置页的木屋歌单 Tab
+    ZONE_HOME_RAIN_TOGGLE   = 5003,
+    ZONE_HOME_EXAM_PILL     = 5004,
 
-    // 小木屋音乐控制舱按钮
-    ZONE_CABIN_DOOR_BTN    = 5010,
-    ZONE_MUSIC_PREV        = 5011,
-    ZONE_MUSIC_PLAY_PAUSE  = 5012,
-    ZONE_MUSIC_NEXT        = 5013,
-    ZONE_MUSIC_IMPORT      = 5014,
+    ZONE_STAGE_PREV         = 5010,
+    ZONE_STAGE_NEXT         = 5011,
+    ZONE_STAGE_HERO_CENTER  = 5012,
+    ZONE_STAGE_START_PAUSE  = 5013,
+    ZONE_STAGE_FINISH_NOW   = 5014,
+    ZONE_STAGE_RESET        = 5015,
+    ZONE_STAGE_AUTOGLIDE    = 5016,
+    ZONE_STAGE_TASK_JUMP    = 5017, // 点击悬浮舱上的当前任务名直接跳去设置页选任务
+    ZONE_STAGE_QUICK_25     = 5018,
+    ZONE_STAGE_QUICK_50     = 5019,
+    ZONE_STAGE_QUICK_90     = 5020,
 
-    // 右侧顶栏胶囊
-    ZONE_TOP_AUDIO_BTN     = 5020,
-    ZONE_TOP_MUSIC_PILL    = 5021,
-    ZONE_TOP_EXPORT_BTN    = 5022,
-    ZONE_TOP_PRIMARY_CTA   = 5023,
+    ZONE_CABIN_DOOR_BTN     = 5021,
+    ZONE_MUSIC_PREV         = 5022,
+    ZONE_MUSIC_PLAY_PAUSE   = 5023,
+    ZONE_MUSIC_NEXT         = 5024,
+    ZONE_MUSIC_IMPORT       = 5025,
 
-    // iOS 分段时长器
-    ZONE_DUR_25            = 5030,
-    ZONE_DUR_50            = 5031,
-    ZONE_DUR_90            = 5032,
-    ZONE_DUR_CUSTOM        = 5033,
+    // 5 枚美式模切拼贴场景切换贴纸 Logo (5040..5044)
+    ZONE_SCENE_LOGO_BASE    = 5040,
 
-    // 5 枚美式拼贴场景切换贴纸 Logo (5040..5044)
-    ZONE_SCENE_LOGO_BASE   = 5040,
+    // ===== 独立设置中心页 (SettingsHub) 交互热区 =====
+    ZONE_SET_BACK_HOME      = 5101, // 左上角「‹ 返回沉浸主界面」
+    ZONE_SET_TAB_TASKS      = 5102,
+    ZONE_SET_TAB_PLAYLIST   = 5103,
+    ZONE_SET_TAB_HISTORY    = 5104,
 
-    // 多巴胺科目贴纸胶囊与歌单视图切换
-    ZONE_TAG_ALL           = 5050,
-    ZONE_TAG_MATH          = 5051,
-    ZONE_TAG_ENG           = 5052,
-    ZONE_TAG_POL           = 5053,
-    ZONE_TAG_PRO           = 5054,
-    ZONE_TAG_PLAYLIST      = 5055
+    ZONE_SET_DUR_25         = 5110,
+    ZONE_SET_DUR_50         = 5111,
+    ZONE_SET_DUR_90         = 5112,
+    ZONE_SET_DUR_CUSTOM     = 5113,
+    ZONE_SET_EXAM_DATE      = 5114,
+    ZONE_SET_RAIN_SWITCH    = 5115,
+    ZONE_SET_EXPORT_CSV     = 5116,
+
+    ZONE_TAG_ALL            = 5120,
+    ZONE_TAG_MATH           = 5121,
+    ZONE_TAG_ENG            = 5122,
+    ZONE_TAG_POL            = 5123,
+    ZONE_TAG_PRO            = 5124
 };
 
 const UINT_PTR kTimerAnim60Fps = 1;
@@ -105,10 +116,13 @@ MainWindow::MainWindow(StudyRoomManager& manager)
       btnAddTask_(nullptr),
       btnDoneTask_(nullptr),
       btnDelTask_(nullptr),
-      btnSwitchList_(nullptr),
+      btnExtraAction_(nullptr),
       hFontUi_(nullptr),
       hFontEdit_(nullptr),
       hInputBgBrush_(CreateSolidBrush(RGB(242, 242, 247))),
+      currentPage_(AppPage::HomeStage),
+      settingsTab_(SettingsTab::Tasks),
+      pageTransition_(0.0f),
       animTimeSec_(0.0f),
       carouselCurrentPos_(static_cast<float>(manager.getActiveSceneIndex())),
       carouselTargetPos_(static_cast<float>(manager.getActiveSceneIndex())),
@@ -118,9 +132,7 @@ MainWindow::MainWindow(StudyRoomManager& manager)
       cabinDoorTarget_(0.0f),
       activeTagFilter_(L""),
       selectedQuickTag_(L"#考研数学"),
-      listMode_(RightListMode::Tasks),
       hoveredZoneId_(-1),
-      hoveredBtnCtrlId_(-1),
       syncingList_(false) {
     hFontUi_ = CreateFontW(-13, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
                            DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
@@ -129,7 +141,6 @@ MainWindow::MainWindow(StudyRoomManager& manager)
                              DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
                              CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Microsoft YaHei UI");
 
-    // 恢复用户持久化保存的五月天小木屋歌单
     auto savedTracks = manager_.loadMusicPlaylist();
     if (!savedTracks.empty()) {
         musicPlayer_.setPlaylist(savedTracks);
@@ -154,6 +165,11 @@ HMENU MainWindow::buildMenuBar() {
     AppendMenuW(hFile, MF_STRING, IDM_FILE_SAVE,       L"立即保存全部持久化数据(&S)\tCtrl+S");
     AppendMenuW(hFile, MF_STRING, IDM_FILE_EXIT,       L"退出系统(&X)");
     AppendMenuW(bar, MF_POPUP, reinterpret_cast<UINT_PTR>(hFile), L"文件(&F)");
+
+    HMENU hView = CreatePopupMenu();
+    AppendMenuW(hView, MF_STRING, IDM_VIEW_HOME,     L"返回全屏沉浸主界面(&H)\tEsc");
+    AppendMenuW(hView, MF_STRING, IDM_VIEW_SETTINGS, L"打开任务与设置中心(&S)\tTab");
+    AppendMenuW(bar, MF_POPUP, reinterpret_cast<UINT_PTR>(hView), L"界面切换(&V)");
 
     HMENU hScene = CreatePopupMenu();
     AppendMenuW(hScene, MF_STRING, IDM_SCENE_0,          L"1. 深夜考研室 (EXAM '26 软木板)");
@@ -195,7 +211,7 @@ bool MainWindow::create(HINSTANCE hInstance, int nCmdShow) {
     icex.dwICC  = ICC_LISTVIEW_CLASSES | ICC_STANDARD_CLASSES;
     InitCommonControlsEx(&icex);
 
-    const wchar_t* clsName = L"FocusFlowDopamineAppleWnd";
+    const wchar_t* clsName = L"FocusFlowFullStageAppleWnd";
     WNDCLASSEXW wc = {};
     wc.cbSize        = sizeof(WNDCLASSEXW);
     wc.style         = CS_HREDRAW | CS_VREDRAW;
@@ -210,8 +226,8 @@ bool MainWindow::create(HINSTANCE hInstance, int nCmdShow) {
 
     int scrW = GetSystemMetrics(SM_CXSCREEN);
     int scrH = GetSystemMetrics(SM_CYSCREEN);
-    int winW = (std::min)(1380, scrW - 50);
-    int winH = (std::min)(860, scrH - 60);
+    int winW = (std::min)(1320, scrW - 60);
+    int winH = (std::min)(850, scrH - 60);
     int winX = (scrW - winW) / 2;
     int winY = (scrH - winH) / 2;
 
@@ -236,18 +252,29 @@ int MainWindow::messageLoop() {
             actionQuickAddTask();
             continue;
         }
-        if (msg.message == WM_KEYDOWN && msg.hwnd != edtQuickTask_) {
-            if (msg.wParam == VK_LEFT)  { autoCarouselDemo_ = false; glideToScene(manager_.getActiveSceneIndex() - 1, -1); continue; }
-            if (msg.wParam == VK_RIGHT) { autoCarouselDemo_ = false; glideToScene(manager_.getActiveSceneIndex() + 1,  1); continue; }
-            if (msg.wParam == VK_SPACE) {
-                if (manager_.getActiveScene().isMusicRelaxScene()) {
-                    toggleCabinDoor();
-                } else {
-                    autoCarouselDemo_ = false;
-                    manager_.getTimer().toggleStartPause();
-                }
-                InvalidateRect(hwnd_, nullptr, FALSE);
+        if (msg.message == WM_KEYDOWN) {
+            if (msg.wParam == VK_ESCAPE && currentPage_ == AppPage::SettingsHub) {
+                navigateToPage(AppPage::HomeStage);
                 continue;
+            }
+            if (msg.wParam == VK_TAB && msg.hwnd != edtQuickTask_) {
+                navigateToPage(currentPage_ == AppPage::HomeStage ? AppPage::SettingsHub : AppPage::HomeStage,
+                               settingsTab_);
+                continue;
+            }
+            if (currentPage_ == AppPage::HomeStage) {
+                if (msg.wParam == VK_LEFT)  { autoCarouselDemo_ = false; glideToScene(manager_.getActiveSceneIndex() - 1, -1); continue; }
+                if (msg.wParam == VK_RIGHT) { autoCarouselDemo_ = false; glideToScene(manager_.getActiveSceneIndex() + 1,  1); continue; }
+                if (msg.wParam == VK_SPACE) {
+                    if (manager_.getActiveScene().isMusicRelaxScene()) {
+                        toggleCabinDoor();
+                    } else {
+                        autoCarouselDemo_ = false;
+                        manager_.getTimer().toggleStartPause();
+                    }
+                    InvalidateRect(hwnd_, nullptr, FALSE);
+                    continue;
+                }
             }
         }
         TranslateMessage(&msg);
@@ -259,37 +286,35 @@ int MainWindow::messageLoop() {
 void MainWindow::initControls(HWND hwnd) {
     HINSTANCE hInst = GetModuleHandleW(nullptr);
 
-    // 1. 苹果圆角灰胶囊内的无边框快捷任务编辑框
+    // 所有表单与列表子控件初始均为隐藏状态（不设置 WS_VISIBLE），仅在进入独立设置页时优雅呈现！
     edtQuickTask_ = CreateWindowExW(
         0, L"EDIT", L"",
-        WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL,
+        WS_CHILD | ES_AUTOHSCROLL,
         0, 0, 260, 22, hwnd,
         reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_QUICK_TASK_EDIT)), hInst, nullptr);
     SendMessageW(edtQuickTask_, WM_SETFONT, reinterpret_cast<WPARAM>(hFontEdit_), TRUE);
     SendMessageW(edtQuickTask_, 0x1501 /* EM_SETCUEBANNER */, TRUE,
-                 reinterpret_cast<LPARAM>(L"输入考研任务按回车秒加（如：刷数一真题 / 每日背词150个）..."));
+                 reinterpret_cast<LPARAM>(L"输入考研任务按回车秒加（如：刷张宇1000题二重积分 / 每日背单词150个）..."));
 
-    // 2. 原生 BUTTON 控件启用 BS_OWNERDRAW，由 GDI+ 绘制成苹果风多巴胺圆角胶囊按钮！
     auto makeAppleBtn = [&](const wchar_t* label, int id) -> HWND {
         HWND b = CreateWindowExW(
             0, L"BUTTON", label,
-            WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
-            0, 0, 88, 34, hwnd,
+            WS_CHILD | BS_OWNERDRAW,
+            0, 0, 110, 36, hwnd,
             reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), hInst, nullptr);
         SendMessageW(b, WM_SETFONT, reinterpret_cast<WPARAM>(hFontUi_), TRUE);
         return b;
     };
 
-    btnAddTask_    = makeAppleBtn(L"＋ 添加任务", IDC_BTN_ADD_TASK);
-    btnDoneTask_   = makeAppleBtn(L"✓ 完成打卡",  IDC_BTN_DONE_TASK);
-    btnDelTask_    = makeAppleBtn(L"删除任务",    IDC_BTN_DEL_TASK);
-    btnSwitchList_ = makeAppleBtn(L"打卡流水",    IDC_BTN_TOGGLE_VIEW);
+    btnAddTask_     = makeAppleBtn(L"＋ 添加任务",     IDC_BTN_ADD_TASK);
+    btnDoneTask_    = makeAppleBtn(L"✓ 标记完成",      IDC_BTN_DONE_TASK);
+    btnDelTask_     = makeAppleBtn(L"删除选中项",      IDC_BTN_DEL_TASK);
+    btnExtraAction_ = makeAppleBtn(L"＋ 导入本地MP3", IDC_BTN_EXTRA_ACTION);
 
-    // 3. 苹果极简无边框高行距原生列表控件 SysListView32
     listView_ = CreateWindowExW(
         0, WC_LISTVIEWW, L"",
-        WS_CHILD | WS_VISIBLE | LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS,
-        0, 0, 400, 240, hwnd,
+        WS_CHILD | LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS,
+        0, 0, 600, 320, hwnd,
         reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_TASK_LISTVIEW)), hInst, nullptr);
     SendMessageW(listView_, WM_SETFONT, reinterpret_cast<WPARAM>(hFontUi_), TRUE);
     ListView_SetExtendedListViewStyle(
@@ -298,11 +323,11 @@ void MainWindow::initControls(HWND hwnd) {
     ListView_SetTextBkColor(listView_, RGB(255, 255, 255));
     ListView_SetTextColor(listView_, RGB(27, 27, 38));
 
-    // 利用 1x32 透明 ImageList 将原生 SysListView32 行高撑开为清爽的 Apple 32px 行距！
-    rowHeightImgList_ = ImageList_Create(1, 32, ILC_COLOR32, 1, 1);
+    rowHeightImgList_ = ImageList_Create(1, 34, ILC_COLOR32, 1, 1);
     ListView_SetImageList(listView_, rowHeightImgList_, LVSIL_SMALL);
 
     refreshListView();
+    syncChildControlsVisibility();
 
     SetTimer(hwnd, kTimerAnim60Fps, 16, nullptr);
     SetTimer(hwnd, kTimerOneSec, 1000, nullptr);
@@ -311,28 +336,55 @@ void MainWindow::initControls(HWND hwnd) {
 void MainWindow::layoutControls(int clientW, int clientH) {
     if (!edtQuickTask_ || !listView_) return;
 
-    int stageOuterW = (std::max)(500, static_cast<int>(clientW * 0.54f));
-    int rightX = stageOuterW + 8;
-    int rightW = clientW - rightX - 18;
-    if (rightW < 340) rightW = 340;
+    // 独立设置页采用居中的 Apple 宽幅 Bento 容器（最大宽度 1040px）
+    int containerW = (std::min)(1040, clientW - 64);
+    if (containerW < 560) containerW = clientW - 32;
+    int containerX = (clientW - containerW) / 2;
 
-    int cardInnerX = rightX + 18;
-    int cardInnerW = rightW - 36;
+    int innerX = containerX + 26;
+    int innerW = containerW - 52;
 
-    // 任务 Bento 卡片内部控件坐标
-    MoveWindow(edtQuickTask_, cardInnerX + 18, 369, cardInnerW - 36, 22, TRUE);
+    // 任务快捷输入栏在 y=276 的圆角灰框内
+    MoveWindow(edtQuickTask_, innerX + 18, 286, innerW - 36, 22, TRUE);
 
-    int btnY = 410;
-    int gap  = 8;
-    int bw   = (cardInnerW - gap * 3) / 4;
-    MoveWindow(btnAddTask_,    cardInnerX + (bw + gap) * 0, btnY, bw, 34, TRUE);
-    MoveWindow(btnDoneTask_,   cardInnerX + (bw + gap) * 1, btnY, bw, 34, TRUE);
-    MoveWindow(btnDelTask_,    cardInnerX + (bw + gap) * 2, btnY, bw, 34, TRUE);
-    MoveWindow(btnSwitchList_, cardInnerX + (bw + gap) * 3, btnY, cardInnerW - (bw + gap) * 3, 34, TRUE);
+    // 4 个自绘圆角操作按钮排布在 y=328
+    int btnY = 328;
+    int gap  = 12;
+    int bw   = (innerW - gap * 3) / 4;
+    MoveWindow(btnAddTask_,     innerX + (bw + gap) * 0, btnY, bw, 36, TRUE);
+    MoveWindow(btnDoneTask_,    innerX + (bw + gap) * 1, btnY, bw, 36, TRUE);
+    MoveWindow(btnDelTask_,     innerX + (bw + gap) * 2, btnY, bw, 36, TRUE);
+    MoveWindow(btnExtraAction_, innerX + (bw + gap) * 3, btnY, innerW - (bw + gap) * 3, 36, TRUE);
 
-    int listY = 480;
-    int listH = (std::max)(120, clientH - listY - 30);
-    MoveWindow(listView_, cardInnerX, listY, cardInnerW, listH, TRUE);
+    // 宽敞的列表区从 y=402 延伸到底部卡片内边距
+    int listY = 402;
+    int listH = (std::max)(150, clientH - listY - 42);
+    MoveWindow(listView_, innerX, listY, innerW, listH, TRUE);
+}
+
+void MainWindow::syncChildControlsVisibility() {
+    if (!edtQuickTask_ || !listView_) return;
+    // 仅当完全切入独立设置页 (pageTransition_ > 0.94f) 时显示原生输入框、按钮和列表，
+    // 确保主界面 100% 是纯净丝滑的沉浸舞台，无任何右侧面板干扰！
+    bool showInSettings = (currentPage_ == AppPage::SettingsHub && pageTransition_ > 0.94f);
+    int cmd = showInSettings ? SW_SHOW : SW_HIDE;
+
+    ShowWindow(edtQuickTask_,   cmd);
+    ShowWindow(btnAddTask_,     cmd);
+    ShowWindow(btnDoneTask_,    cmd);
+    ShowWindow(btnDelTask_,     cmd);
+    ShowWindow(btnExtraAction_, cmd);
+    ShowWindow(listView_,       cmd);
+}
+
+void MainWindow::navigateToPage(AppPage targetPage, SettingsTab targetTab) {
+    currentPage_ = targetPage;
+    if (targetPage == AppPage::SettingsHub) {
+        settingsTab_ = targetTab;
+        refreshListView();
+    }
+    syncChildControlsVisibility();
+    InvalidateRect(hwnd_, nullptr, FALSE);
 }
 
 void MainWindow::refreshListView() {
@@ -342,26 +394,21 @@ void MainWindow::refreshListView() {
     ListView_DeleteAllItems(listView_);
     while (ListView_DeleteColumn(listView_, 0)) {}
 
-    RECT lrc = {0, 0, 480, 240};
+    RECT lrc = {0, 0, 860, 300};
     GetClientRect(listView_, &lrc);
-    int totalW = (std::max)(420, static_cast<int>(lrc.right - lrc.left) - 8);
+    int totalW = (std::max)(620, static_cast<int>(lrc.right - lrc.left) - 12);
 
-    if (listMode_ == RightListMode::Tasks) {
-        SetWindowTextW(btnSwitchList_, L"打卡流水");
-        struct Col { const wchar_t* name; int w; };
-        int c0 = 66, c1 = 86, c3 = 142;
-        int c2 = (std::max)(140, totalW - c0 - c1 - c3);
-        const Col cols[4] = {
-            {L"状态",         c0},
-            {L"科目频道",     c1},
-            {L"考研学习任务", c2},
-            {L"多态进度摘要", c3}
-        };
+    if (settingsTab_ == SettingsTab::Tasks) {
+        SetWindowTextW(btnExtraAction_, L"导入外部任务");
+        int c0 = 96, c1 = 120, c3 = 210;
+        int c2 = (std::max)(220, totalW - c0 - c1 - c3);
+        const wchar_t* names[4] = {L"当前状态", L"科目频道", L"考研冲刺学习任务（单击即可绑定回主界面番茄钟）", L"多态进度摘要"};
+        const int widths[4]     = {c0, c1, c2, c3};
         for (int i = 0; i < 4; ++i) {
             LVCOLUMNW col = {};
             col.mask    = LVCF_TEXT | LVCF_WIDTH | LVCF_SUBITEM;
-            col.pszText = const_cast<LPWSTR>(cols[i].name);
-            col.cx      = cols[i].w;
+            col.pszText = const_cast<LPWSTR>(names[i]);
+            col.cx      = widths[i];
             col.iSubItem= i;
             ListView_InsertColumn(listView_, i, &col);
         }
@@ -369,8 +416,8 @@ void MainWindow::refreshListView() {
         auto visible = manager_.queryTasks(activeTagFilter_);
         int row = 0, selRow = -1;
         for (const StudyTask* t : visible) {
-            std::wstring stStr = t->isFinished() ? L"✓ 完成" :
-                                 (t->getId() == manager_.getSelectedTaskId() ? L"● 专注" : L"○ 待办");
+            std::wstring stStr = t->isFinished() ? L"✓ 已完成" :
+                                 (t->getId() == manager_.getSelectedTaskId() ? L"● 当前绑定" : L"○ 待办");
             LVITEMW item = {};
             item.mask    = LVIF_TEXT | LVIF_PARAM;
             item.iItem   = row;
@@ -390,41 +437,11 @@ void MainWindow::refreshListView() {
             ListView_SetItemState(listView_, selRow, LVIS_SELECTED | LVIS_FOCUSED,
                                   LVIS_SELECTED | LVIS_FOCUSED);
         }
-    } else if (listMode_ == RightListMode::History) {
-        SetWindowTextW(btnSwitchList_, L"木屋歌单");
-        int c0 = 104, c1 = 104, c3 = 88;
-        int c2 = (std::max)(130, totalW - c0 - c1 - c3);
-        const wchar_t* names[4] = {L"打卡时间", L"自习场景", L"专注任务", L"时长/能量"};
-        const int widths[4]     = {c0, c1, c2, c3};
-        for (int i = 0; i < 4; ++i) {
-            LVCOLUMNW col = {};
-            col.mask    = LVCF_TEXT | LVCF_WIDTH | LVCF_SUBITEM;
-            col.pszText = const_cast<LPWSTR>(names[i]);
-            col.cx      = widths[i];
-            col.iSubItem= i;
-            ListView_InsertColumn(listView_, i, &col);
-        }
-        int row = 0;
-        for (const auto& rec : manager_.getHistory()) {
-            std::wstring tm = rec.finishedAt.size() >= 16 ? rec.finishedAt.substr(5) : rec.finishedAt;
-            std::wstring rw = std::to_wstring(rec.durationMinutes) + L"m / +" + std::to_wstring(rec.earnedPoints);
-            LVITEMW item = {};
-            item.mask    = LVIF_TEXT | LVIF_PARAM;
-            item.iItem   = row;
-            item.pszText = const_cast<LPWSTR>(tm.c_str());
-            item.lParam  = -1;
-            ListView_InsertItem(listView_, &item);
-            ListView_SetItemText(listView_, row, 1, const_cast<LPWSTR>(rec.sceneName.c_str()));
-            ListView_SetItemText(listView_, row, 2, const_cast<LPWSTR>(rec.taskTitle.c_str()));
-            ListView_SetItemText(listView_, row, 3, const_cast<LPWSTR>(rw.c_str()));
-            ++row;
-        }
-    } else {
-        // RightListMode::Playlist —— 五月天音乐小木屋专属点歌台列表！
-        SetWindowTextW(btnSwitchList_, L"返回任务");
-        int c0 = 68, c2 = 160;
-        int c1 = (std::max)(160, totalW - c0 - c2);
-        const wchar_t* names[3] = {L"状态", L"五月天小木屋曲目 (单击即播)", L"氛围 / 来源"};
+    } else if (settingsTab_ == SettingsTab::Playlist) {
+        SetWindowTextW(btnExtraAction_, L"＋ 导入本地MP3");
+        int c0 = 110, c2 = 250;
+        int c1 = (std::max)(240, totalW - c0 - c2);
+        const wchar_t* names[3] = {L"播放状态", L"五月天小木屋歌单曲目（单击任意曲目立即播放）", L"专辑氛围 / 音频来源"};
         const int widths[3]     = {c0, c1, c2};
         for (int i = 0; i < 3; ++i) {
             LVCOLUMNW col = {};
@@ -437,7 +454,7 @@ void MainWindow::refreshListView() {
         const auto& tracks = musicPlayer_.getPlaylist();
         for (int i = 0; i < static_cast<int>(tracks.size()); ++i) {
             bool active = (i == musicPlayer_.getCurrentIndex());
-            std::wstring st = (active && musicPlayer_.isPlaying()) ? L"♪ 播放" : (active ? L"❚❚ 当前" : L"○ 待播");
+            std::wstring st = (active && musicPlayer_.isPlaying()) ? L"♪ 播放中" : (active ? L"❚❚ 当前曲目" : L"○ 待播");
             LVITEMW item = {};
             item.mask    = LVIF_TEXT | LVIF_PARAM;
             item.iItem   = i;
@@ -451,11 +468,39 @@ void MainWindow::refreshListView() {
                                       LVIS_SELECTED | LVIS_FOCUSED);
             }
         }
+    } else {
+        SetWindowTextW(btnExtraAction_, L"导出Excel周报");
+        int c0 = 150, c1 = 150, c3 = 140;
+        int c2 = (std::max)(200, totalW - c0 - c1 - c3);
+        const wchar_t* names[4] = {L"完成时间", L"所在自习室场景", L"专注考研任务", L"专注时长 / 加成能量"};
+        const int widths[4]     = {c0, c1, c2, c3};
+        for (int i = 0; i < 4; ++i) {
+            LVCOLUMNW col = {};
+            col.mask    = LVCF_TEXT | LVCF_WIDTH | LVCF_SUBITEM;
+            col.pszText = const_cast<LPWSTR>(names[i]);
+            col.cx      = widths[i];
+            col.iSubItem= i;
+            ListView_InsertColumn(listView_, i, &col);
+        }
+        int row = 0;
+        for (const auto& rec : manager_.getHistory()) {
+            std::wstring rw = std::to_wstring(rec.durationMinutes) + L" 分钟 / +" + std::to_wstring(rec.earnedPoints) + L" 分";
+            LVITEMW item = {};
+            item.mask    = LVIF_TEXT | LVIF_PARAM;
+            item.iItem   = row;
+            item.pszText = const_cast<LPWSTR>(rec.finishedAt.c_str());
+            item.lParam  = -1;
+            ListView_InsertItem(listView_, &item);
+            ListView_SetItemText(listView_, row, 1, const_cast<LPWSTR>(rec.sceneName.c_str()));
+            ListView_SetItemText(listView_, row, 2, const_cast<LPWSTR>(rec.taskTitle.c_str()));
+            ListView_SetItemText(listView_, row, 3, const_cast<LPWSTR>(rw.c_str()));
+            ++row;
+        }
     }
 
     SendMessageW(listView_, WM_SETREDRAW, TRUE, 0);
     InvalidateRect(listView_, nullptr, TRUE);
-    InvalidateRect(btnSwitchList_, nullptr, FALSE);
+    InvalidateRect(btnExtraAction_, nullptr, FALSE);
     syncingList_ = false;
 }
 
@@ -465,13 +510,8 @@ void MainWindow::glideToScene(int sceneIndex, int directionHint) {
     int wrapped = ((sceneIndex % n) + n) % n;
     manager_.setActiveSceneIndex(wrapped);
 
-    // 切离小木屋时轻轻把门掩上（但音乐可继续作为背景陪伴，也可随时在顶栏暂停）
     if (!manager_.getActiveScene().isMusicRelaxScene()) {
         cabinDoorTarget_ = 0.0f;
-    } else if (listMode_ == RightListMode::Tasks) {
-        // 切入五月天音乐屋时右侧列表自动贴心切换到木屋点歌单（用户仍可随时点回任务）
-        listMode_ = RightListMode::Playlist;
-        refreshListView();
     }
 
     float curMod = std::fmod(carouselTargetPos_, static_cast<float>(n));
@@ -488,38 +528,46 @@ void MainWindow::glideToScene(int sceneIndex, int directionHint) {
 }
 
 void MainWindow::toggleCabinDoor() {
-    // 若不在五月天小木屋场景，先滑过去并自动推开门！
     if (!manager_.getActiveScene().isMusicRelaxScene()) {
         glideToScene(4, 0);
         cabinDoorTarget_ = 1.0f;
         audio_.setRainNoiseEnabled(false);
         musicPlayer_.play();
-        listMode_ = RightListMode::Playlist;
-        refreshListView();
         return;
     }
 
     if (cabinDoorTarget_ < 0.5f) {
-        // 推开木门进入小木屋：关闭雨声，自动响起五月天木屋吉他音乐！
         cabinDoorTarget_ = 1.0f;
         audio_.setRainNoiseEnabled(false);
         if (!musicPlayer_.isPlaying()) {
             musicPlayer_.play();
         }
-        listMode_ = RightListMode::Playlist;
-        refreshListView();
     } else {
-        // 掩上木门走出小木屋：暂停音乐
         cabinDoorTarget_ = 0.0f;
         musicPlayer_.pause();
-        refreshListView();
     }
 }
 
 void MainWindow::onAnimTick() {
     animTimeSec_ += 0.016f;
 
-    if (autoCarouselDemo_ && !manager_.getTimer().isRunning() && cabinDoorTarget_ < 0.1f) {
+    // 页面水平转场弹簧插值 (0.0 = 全屏沉浸主界面, 1.0 = 独立设置中心页)
+    float targetTrans = (currentPage_ == AppPage::SettingsHub) ? 1.0f : 0.0f;
+    bool wasSettledInSettings = (pageTransition_ > 0.94f);
+    float transDiff = targetTrans - pageTransition_;
+    if (std::fabs(transDiff) > 0.003f) {
+        pageTransition_ += transDiff * 0.22f;
+    } else {
+        pageTransition_ = targetTrans;
+    }
+    bool nowSettledInSettings = (pageTransition_ > 0.94f);
+    if (wasSettledInSettings != nowSettledInSettings) {
+        syncChildControlsVisibility();
+    }
+
+    // 舞台场景轮播缓动
+    if (currentPage_ == AppPage::HomeStage && autoCarouselDemo_ &&
+        !manager_.getTimer().isRunning() && cabinDoorTarget_ < 0.1f) {
         autoSlideCooldown_ -= 0.016f;
         if (autoSlideCooldown_ <= 0.0f) {
             glideToScene(manager_.getActiveSceneIndex() + 1, 1);
@@ -534,7 +582,7 @@ void MainWindow::onAnimTick() {
         carouselCurrentPos_ = carouselTargetPos_;
     }
 
-    // 小木屋推门/掩门丝滑缓动
+    // 五月天小木屋 3D 推门缓动
     float doorDelta = cabinDoorTarget_ - cabinDoorCurrent_;
     if (std::fabs(doorDelta) > 0.002f) {
         cabinDoorCurrent_ += doorDelta * 0.095f;
@@ -542,11 +590,10 @@ void MainWindow::onAnimTick() {
         cabinDoorCurrent_ = cabinDoorTarget_;
     }
 
-    RECT rc;
-    GetClientRect(hwnd_, &rc);
-    int stageOuterW = (std::max)(500, static_cast<int>((rc.right - rc.left) * 0.54f));
-    RECT dirtyStage = {0, 0, stageOuterW + 10, rc.bottom};
-    InvalidateRect(hwnd_, &dirtyStage, FALSE);
+    // 在主界面或页面转场动画期间以 60FPS 刷新；在静态设置页仅按需刷新避免打扰输入框闪烁
+    if (pageTransition_ < 0.995f) {
+        InvalidateRect(hwnd_, nullptr, FALSE);
+    }
 }
 
 void MainWindow::onPomodoroSecondTick() {
@@ -585,22 +632,19 @@ void MainWindow::onPaint(HDC hdc) {
         g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
         g.SetTextRenderingHint(Gdiplus::TextRenderingHintClearTypeGridFit);
 
-        // 全局 Apple 银白空间底色 (#F5F5F7)
         Gdiplus::SolidBrush appleCanvas(Dopamine::AppleBg());
         g.FillRectangle(&appleCanvas, 0, 0, w, h);
 
         hitZones_.clear();
 
-        int stageOuterW = (std::max)(500, static_cast<int>(w * 0.54f));
-        Gdiplus::RectF stageCardRc(16.0f, 14.0f,
-                                   static_cast<float>(stageOuterW - 18),
-                                   static_cast<float>((std::max)(200, h - 28)));
-        Gdiplus::RectF rightArea(static_cast<float>(stageOuterW + 8), 14.0f,
-                                 static_cast<float>((std::max)(340, w - stageOuterW - 26)),
-                                 static_cast<float>((std::max)(200, h - 28)));
-
-        drawStageCard(g, stageCardRc);
-        drawRightBentoWorkspace(g, rightArea);
+        // Apple iOS 推拉式平滑页面转场：主界面向左滑出，独立设置中心页从右滑入！
+        float t = CollageArt::clamp01(pageTransition_);
+        if (t < 0.995f) {
+            drawFullImmersiveHome(g, w, h, -t * w * 0.35f);
+        }
+        if (t > 0.005f) {
+            drawFullSettingsPage(g, w, h, (1.0f - t) * w);
+        }
     }
 
     BitBlt(hdc, 0, 0, w, h, memDC, 0, 0, SRCCOPY);
@@ -609,65 +653,118 @@ void MainWindow::onPaint(HDC hdc) {
     DeleteDC(memDC);
 }
 
-void MainWindow::drawStageCard(Gdiplus::Graphics& g, const Gdiplus::RectF& cardRc) {
-    // 苹果空间大圆角卡片弥散投影
-    CollageArt::softShadow(g, cardRc, 26.0f, 16.0f, 58);
+// ============================================================================
+// 页面一：100% 全屏纯净沉浸主界面 (HomeStage) —— 零右侧面板打扰！
+// ============================================================================
+void MainWindow::drawFullImmersiveHome(Gdiplus::Graphics& g, int w, int h, float slideOffsetX) {
+    Gdiplus::RectF cardRc(14.0f + slideOffsetX, 12.0f,
+                          static_cast<float>((std::max)(400, w - 28)),
+                          static_cast<float>((std::max)(300, h - 24)));
+
+    CollageArt::softShadow(g, cardRc, 28.0f, 16.0f, 56);
 
     Gdiplus::GraphicsState clipSt = g.Save();
     Gdiplus::GraphicsPath cardClip;
-    CollageArt::addRoundRect(cardClip, cardRc, 26.0f);
+    CollageArt::addRoundRect(cardClip, cardRc, 28.0f);
     g.SetClip(&cardClip, Gdiplus::CombineModeIntersect);
 
     const StudyScene& activeScene = manager_.getActiveScene();
     ScenePalette pal = activeScene.getPalette();
 
-    // 1. 多巴胺高饱和主舞台底色 + 顶部柔光渐变
+    // 1. 全屏多巴胺色彩舞台渐变底
     Gdiplus::LinearGradientBrush bgGrad(
         Gdiplus::PointF(cardRc.X, cardRc.Y),
         Gdiplus::PointF(cardRc.X, cardRc.GetBottom()),
-        CollageArt::lerp(pal.stageBaseBg, Gdiplus::Color(255, 255, 255, 255), 0.14f),
-        CollageArt::darker(pal.stageBaseBg, 0.88f));
+        CollageArt::lerp(pal.stageBaseBg, Gdiplus::Color(255, 255, 255, 255), 0.12f),
+        CollageArt::darker(pal.stageBaseBg, 0.86f));
     g.FillRectangle(&bgGrad, cardRc);
 
-    // 2. 多态绘制场景拼贴底纹与动态环境粒子
+    // 2. 多态环境拼贴纹理与粒子动效
     activeScene.renderAmbientMotion(g, cardRc, animTimeSec_);
 
-    // 3. 顶部苹果磨砂胶囊：考研目标日倒计时（点击可改日期）
-    int daysLeft = manager_.getDaysUntilExam();
-    std::wstring examStr = L"距考研 (" + manager_.getConfig().examDate + L") 冲刺 " +
-                           std::to_wstring(daysLeft) + L" 天  ·  点击设置";
-    Gdiplus::RectF examRc(cardRc.X + cardRc.Width * 0.5f - 156.0f, cardRc.Y + 16.0f, 312.0f, 30.0f);
-    hitZones_.push_back({ZONE_EXAM_COUNTDOWN, examRc});
-    Gdiplus::SolidBrush examPillBg(Gdiplus::Color(hoveredZoneId_ == ZONE_EXAM_COUNTDOWN ? 245 : 220, 255, 255, 255));
-    CollageArt::fillRound(g, examPillBg, examRc, 15.0f);
-    CollageArt::icon(g, CollageArt::Icon::Calendar,
-                     Gdiplus::RectF(examRc.X + 12.0f, examRc.Y + 6.0f, 18.0f, 18.0f), Dopamine::Tomato(), 2.0f);
-
-    Gdiplus::Font smallBold(CollageArt::cjkFamily(), 11.5f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
     Gdiplus::StringFormat centerFmt;
     centerFmt.SetAlignment(Gdiplus::StringAlignmentCenter);
     centerFmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
+    Gdiplus::Font bold12(CollageArt::cjkFamily(), 12.0f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    Gdiplus::Font bold11(CollageArt::cjkFamily(), 11.5f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
     Gdiplus::SolidBrush inkBr(Dopamine::Ink());
-    g.DrawString(examStr.c_str(), -1, &smallBold,
-                 Gdiplus::RectF(examRc.X + 26.0f, examRc.Y, examRc.Width - 34.0f, examRc.Height),
+    Gdiplus::SolidBrush whiteBr(Gdiplus::Color(255, 255, 255, 255));
+
+    // ==================== 3. 顶部苹果悬浮灵动顶栏 ====================
+    // 左上角：累计番茄勋章 + 雨声开关胶囊
+    Gdiplus::RectF leftStatPill(cardRc.X + 22.0f, cardRc.Y + 18.0f, 112.0f, 36.0f);
+    Gdiplus::SolidBrush glassPill(Gdiplus::Color(225, 255, 255, 255));
+    CollageArt::fillRound(g, glassPill, leftStatPill, 18.0f);
+    CollageArt::icon(g, CollageArt::Icon::Tomato,
+                     Gdiplus::RectF(leftStatPill.X + 12.0f, leftStatPill.Y + 8.0f, 20.0f, 20.0f),
+                     Dopamine::Tomato(), 2.0f);
+    std::wstring tomCount = std::to_wstring(manager_.getConfig().totalPomodoroCount) + L" 番茄";
+    g.DrawString(tomCount.c_str(), -1, &bold12,
+                 Gdiplus::RectF(leftStatPill.X + 30.0f, leftStatPill.Y, leftStatPill.Width - 36.0f, leftStatPill.Height),
                  &centerFmt, &inkBr);
 
-    // 4. 美式拼贴气泡白边模切大字标题（致敬参考图1/3 的立体贴纸标题！）
-    CollageArt::bubbleText(g, activeScene.getPosterLine1(), CollageArt::bubbleFamily(),
-                           Gdiplus::FontStyleBold, 54.0f,
-                           Gdiplus::PointF(cardRc.X + cardRc.Width * 0.5f, cardRc.Y + 86.0f), -2.5f,
-                           pal.secondaryPop, Gdiplus::Color(255, 255, 255, 255), 7.5f,
-                           Dopamine::Ink(210), Gdiplus::PointF(4.0f, 5.0f), cardRc.Width - 80.0f);
-    CollageArt::bubbleText(g, activeScene.getPosterLine2(), CollageArt::bubbleFamily(),
-                           Gdiplus::FontStyleBold, 52.0f,
-                           Gdiplus::PointF(cardRc.X + cardRc.Width * 0.5f, cardRc.Y + 144.0f), 2.0f,
-                           Gdiplus::Color(255, 255, 255, 255), Dopamine::Ink(), 6.5f,
-                           pal.primaryPop, Gdiplus::PointF(4.0f, 5.0f), cardRc.Width - 80.0f);
+    bool rainOn = audio_.isRainNoisePlaying();
+    Gdiplus::RectF rainPill(leftStatPill.GetRight() + 10.0f, cardRc.Y + 18.0f, 106.0f, 36.0f);
+    if (currentPage_ == AppPage::HomeStage) hitZones_.push_back({ZONE_HOME_RAIN_TOGGLE, rainPill});
+    Gdiplus::SolidBrush rainBg(rainOn ? Dopamine::Lime() : Gdiplus::Color(220, 255, 255, 255));
+    CollageArt::fillRound(g, rainBg, rainPill, 18.0f);
+    CollageArt::icon(g, rainOn ? CollageArt::Icon::Speaker : CollageArt::Icon::SpeakerMute,
+                     Gdiplus::RectF(rainPill.X + 12.0f, rainPill.Y + 9.0f, 18.0f, 18.0f), Dopamine::Ink(), 2.0f);
+    g.DrawString(rainOn ? L"雨声开启" : L"雨声静音", -1, &bold11,
+                 Gdiplus::RectF(rainPill.X + 28.0f, rainPill.Y, rainPill.Width - 32.0f, rainPill.Height),
+                 &centerFmt, &inkBr);
 
-    // 5. 60FPS 水平无限轮播主视觉层（中心物件 + 左右两侧相邻场景边缘窥视！）
+    // 正上方居中：考研冲刺倒计时胶囊
+    int daysLeft = manager_.getDaysUntilExam();
+    std::wstring examStr = L"距考研 (" + manager_.getConfig().examDate + L") 冲刺 " +
+                           std::to_wstring(daysLeft) + L" 天";
+    Gdiplus::RectF examPill(cardRc.X + cardRc.Width * 0.5f - 140.0f, cardRc.Y + 18.0f, 280.0f, 36.0f);
+    if (currentPage_ == AppPage::HomeStage) hitZones_.push_back({ZONE_HOME_EXAM_PILL, examPill});
+    CollageArt::fillRound(g, glassPill, examPill, 18.0f);
+    CollageArt::icon(g, CollageArt::Icon::Calendar,
+                     Gdiplus::RectF(examPill.X + 14.0f, examPill.Y + 9.0f, 18.0f, 18.0f), Dopamine::Tomato(), 2.0f);
+    g.DrawString(examStr.c_str(), -1, &bold11,
+                 Gdiplus::RectF(examPill.X + 30.0f, examPill.Y, examPill.Width - 38.0f, examPill.Height),
+                 &centerFmt, &inkBr);
+
+    // 【核心入口】右上角醒目精致的 Apple 毛玻璃胶囊按钮：「任务与设置中心 ›」
+    Gdiplus::RectF settingsEntryBtn(cardRc.GetRight() - 186.0f, cardRc.Y + 16.0f, 164.0f, 40.0f);
+    if (currentPage_ == AppPage::HomeStage) hitZones_.push_back({ZONE_HOME_OPEN_SETTINGS, settingsEntryBtn});
+    bool hovSet = (hoveredZoneId_ == ZONE_HOME_OPEN_SETTINGS);
+    CollageArt::softShadow(g, settingsEntryBtn, 20.0f, 8.0f, 52);
+    Gdiplus::SolidBrush entryBg(hovSet ? Dopamine::Sunny() : Gdiplus::Color(246, 255, 255, 255));
+    CollageArt::fillRound(g, entryBg, settingsEntryBtn, 20.0f);
+    Gdiplus::Pen entryRim(Dopamine::Ink(), 2.0f);
+    CollageArt::strokeRound(g, entryRim, settingsEntryBtn, 20.0f);
+
+    CollageArt::icon(g, CollageArt::Icon::List,
+                     Gdiplus::RectF(settingsEntryBtn.X + 14.0f, settingsEntryBtn.Y + 11.0f, 18.0f, 18.0f),
+                     Dopamine::Ink(), 2.1f);
+    g.DrawString(L"任务与设置  ›", -1, &bold12,
+                 Gdiplus::RectF(settingsEntryBtn.X + 30.0f, settingsEntryBtn.Y, settingsEntryBtn.Width - 36.0f, settingsEntryBtn.Height),
+                 &centerFmt, &inkBr);
+
+    // ==================== 4. 宽银幕美式气泡贴纸大标题 & 5场景水平轮播主视觉 ====================
+    CollageArt::bubbleText(g, activeScene.getPosterLine1(), CollageArt::bubbleFamily(),
+                           Gdiplus::FontStyleBold, 52.0f,
+                           Gdiplus::PointF(cardRc.X + cardRc.Width * 0.5f, cardRc.Y + 90.0f), -2.2f,
+                           pal.secondaryPop, Gdiplus::Color(255, 255, 255, 255), 7.5f,
+                           Dopamine::Ink(210), Gdiplus::PointF(4.0f, 5.0f), cardRc.Width - 160.0f);
+    CollageArt::bubbleText(g, activeScene.getPosterLine2(), CollageArt::bubbleFamily(),
+                           Gdiplus::FontStyleBold, 48.0f,
+                           Gdiplus::PointF(cardRc.X + cardRc.Width * 0.5f, cardRc.Y + 144.0f), 1.8f,
+                           Gdiplus::Color(255, 255, 255, 255), Dopamine::Ink(), 6.5f,
+                           pal.primaryPop, Gdiplus::PointF(4.0f, 5.0f), cardRc.Width - 160.0f);
+
+    // 宽画幅水平传送带（自适应计算标题与底部拼贴坞之间的黄金居中空间，任何分辨率均绝不重叠）
     int sceneCount = static_cast<int>(manager_.getSceneCount());
-    float spacing  = cardRc.Width * 0.60f;
-    float heroCenterY = cardRc.Y + cardRc.Height * 0.46f;
+    float stripY   = cardRc.GetBottom() - 206.0f;
+    float availTop = cardRc.Y + 178.0f;
+    float availBot = stripY - 12.0f;
+    float availH   = (std::max)(160.0f, availBot - availTop);
+    float heroCenterY   = availTop + availH * 0.48f;
+    float baseHeroScale = (std::min)(1.18f, (std::max)(0.68f, availH / 285.0f));
+    float spacing       = cardRc.Width * 0.45f;
 
     for (int i = 0; i < sceneCount; ++i) {
         float rel = static_cast<float>(i) - std::fmod(carouselCurrentPos_, static_cast<float>(sceneCount));
@@ -676,67 +773,71 @@ void MainWindow::drawStageCard(Gdiplus::Graphics& g, const Gdiplus::RectF& cardR
         if (std::fabs(rel) > 1.35f) continue;
 
         float itemX = cardRc.X + cardRc.Width * 0.5f + rel * spacing;
-        float itemScale = 1.0f - 0.16f * (std::min)(1.0f, std::fabs(rel));
+        float itemScale = baseHeroScale * (1.0f - 0.22f * (std::min)(1.0f, std::fabs(rel)));
         const StudyScene& sc = manager_.getSceneAt(static_cast<size_t>(i));
         float doorVal = sc.isMusicRelaxScene() ? cabinDoorCurrent_ : 0.0f;
         sc.renderHeroTotem(g, itemX, heroCenterY, itemScale, animTimeSec_,
                            doorVal, musicPlayer_.isPlaying());
     }
 
-    // 若当前在五月天小木屋场景，整个舞台中央木屋本体支持点击直接推门/掩门！
-    if (activeScene.isMusicRelaxScene()) {
-        Gdiplus::RectF cabinHit(cardRc.X + cardRc.Width * 0.5f - 150.0f,
-                                heroCenterY - 120.0f, 300.0f, 255.0f);
+    if (currentPage_ == AppPage::HomeStage && activeScene.isMusicRelaxScene()) {
+        Gdiplus::RectF cabinHit(cardRc.X + cardRc.Width * 0.5f - 175.0f,
+                                heroCenterY - 140.0f, 350.0f, 285.0f);
         hitZones_.push_back({ZONE_STAGE_HERO_CENTER, cabinHit});
     }
 
-    // 舞台左右苹果毛玻璃圆形切换按钮 (< / >)
-    Gdiplus::RectF prevRc(cardRc.X + 16.0f, heroCenterY - 22.0f, 42.0f, 42.0f);
-    Gdiplus::RectF nextRc(cardRc.GetRight() - 58.0f, heroCenterY - 22.0f, 42.0f, 42.0f);
-    hitZones_.push_back({ZONE_STAGE_PREV, prevRc});
-    hitZones_.push_back({ZONE_STAGE_NEXT, nextRc});
-
-    Gdiplus::SolidBrush navGlass1(Gdiplus::Color(hoveredZoneId_ == ZONE_STAGE_PREV ? 245 : 200, 255, 255, 255));
-    Gdiplus::SolidBrush navGlass2(Gdiplus::Color(hoveredZoneId_ == ZONE_STAGE_NEXT ? 245 : 200, 255, 255, 255));
-    g.FillEllipse(&navGlass1, prevRc);
-    g.FillEllipse(&navGlass2, nextRc);
+    // 左右毛玻璃圆形箭头
+    Gdiplus::RectF prevRc(cardRc.X + 26.0f, heroCenterY - 24.0f, 48.0f, 48.0f);
+    Gdiplus::RectF nextRc(cardRc.GetRight() - 74.0f, heroCenterY - 24.0f, 48.0f, 48.0f);
+    if (currentPage_ == AppPage::HomeStage) {
+        hitZones_.push_back({ZONE_STAGE_PREV, prevRc});
+        hitZones_.push_back({ZONE_STAGE_NEXT, nextRc});
+    }
+    Gdiplus::SolidBrush navBr1(Gdiplus::Color(hoveredZoneId_ == ZONE_STAGE_PREV ? 250 : 205, 255, 255, 255));
+    Gdiplus::SolidBrush navBr2(Gdiplus::Color(hoveredZoneId_ == ZONE_STAGE_NEXT ? 250 : 205, 255, 255, 255));
+    g.FillEllipse(&navBr1, prevRc);
+    g.FillEllipse(&navBr2, nextRc);
     CollageArt::icon(g, CollageArt::Icon::ChevronLeft,
-                     Gdiplus::RectF(prevRc.X + 10.0f, prevRc.Y + 10.0f, 22.0f, 22.0f), Dopamine::Ink(), 2.4f);
+                     Gdiplus::RectF(prevRc.X + 12.0f, prevRc.Y + 12.0f, 24.0f, 24.0f), Dopamine::Ink(), 2.4f);
     CollageArt::icon(g, CollageArt::Icon::ChevronRight,
-                     Gdiplus::RectF(nextRc.X + 10.0f, nextRc.Y + 10.0f, 22.0f, 22.0f), Dopamine::Ink(), 2.4f);
+                     Gdiplus::RectF(nextRc.X + 12.0f, nextRc.Y + 12.0f, 24.0f, 24.0f), Dopamine::Ink(), 2.4f);
 
-    // 6. 舞台底部 Apple Frosted Glass 悬浮毛玻璃控制舱（根据自习室/音乐小木屋智能切换形态！）
-    float dockW = (std::min)(488.0f, cardRc.Width - 40.0f);
-    float dockX = cardRc.X + (cardRc.Width - dockW) * 0.5f;
-    float dockY = cardRc.GetBottom() - 182.0f;
-    Gdiplus::RectF dockRc(dockX, dockY, dockW, 124.0f);
-
-    if (activeScene.isMusicRelaxScene()) {
-        drawMusicCabinFloatingDock(g, dockRc);
-    } else {
-        drawStudyFloatingDock(g, dockRc, pal);
+    // ==================== 5. 居中悬浮的 5 枚美式拼贴场景切换贴纸坞 ====================
+    float stripW = (std::min)(610.0f, cardRc.Width - 80.0f);
+    float stripX = cardRc.X + (cardRc.Width - stripW) * 0.5f;
+    float gapS   = 12.0f;
+    float logoW  = (stripW - gapS * (sceneCount - 1)) / static_cast<float>(sceneCount);
+    for (int i = 0; i < sceneCount; ++i) {
+        Gdiplus::RectF bRc(stripX + i * (logoW + gapS), stripY, logoW, 66.0f);
+        int zid = ZONE_SCENE_LOGO_BASE + i;
+        if (currentPage_ == AppPage::HomeStage) hitZones_.push_back({zid, bRc});
+        bool isAct = (manager_.getActiveSceneIndex() == i);
+        bool isHov = (hoveredZoneId_ == zid);
+        manager_.getSceneAt(static_cast<size_t>(i)).renderCollageLogo(g, bRc, isAct, isHov, animTimeSec_);
     }
 
-    // 7. 最底部伴学宣言胶带贴条
-    Gdiplus::RectF footPill(cardRc.X + cardRc.Width * 0.5f - 190.0f,
-                            cardRc.GetBottom() - 44.0f, 380.0f, 26.0f);
-    Gdiplus::SolidBrush footBg(Gdiplus::Color(195, 20, 20, 32));
-    CollageArt::fillRound(g, footBg, footPill, 13.0f);
-    Gdiplus::Font footFont(CollageArt::cjkFamily(), 11.0f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    Gdiplus::SolidBrush whiteBr(Gdiplus::Color(255, 255, 255, 255));
-    g.DrawString(activeScene.getBottomSlogan().c_str(), -1, &footFont, footPill, &centerFmt, &whiteBr);
+    // ==================== 6. 底部居中 Apple 毛玻璃悬浮控制舱 ====================
+    float dockW = (std::min)(650.0f, cardRc.Width - 60.0f);
+    float dockX = cardRc.X + (cardRc.Width - dockW) * 0.5f;
+    float dockY = cardRc.GetBottom() - 128.0f;
+    Gdiplus::RectF dockRc(dockX, dockY, dockW, 112.0f);
+
+    if (activeScene.isMusicRelaxScene()) {
+        drawHomeCabinMusicDock(g, dockRc);
+    } else {
+        drawHomeStudyDock(g, dockRc, pal);
+    }
 
     g.Restore(clipSt);
 
-    // 苹果空间卡片外层精致内高光环
-    Gdiplus::Pen glassRim(Gdiplus::Color(120, 255, 255, 255), 1.5f);
-    CollageArt::strokeRound(g, glassRim, cardRc, 26.0f);
+    Gdiplus::Pen outerRim(Gdiplus::Color(135, 255, 255, 255), 1.6f);
+    CollageArt::strokeRound(g, outerRim, cardRc, 28.0f);
 }
 
-void MainWindow::drawStudyFloatingDock(Gdiplus::Graphics& g,
-                                       const Gdiplus::RectF& dockRc,
-                                       const ScenePalette& pal) {
-    CollageArt::frostedCard(g, dockRc, 24.0f, 236);
+void MainWindow::drawHomeStudyDock(Gdiplus::Graphics& g,
+                                   const Gdiplus::RectF& dockRc,
+                                   const ScenePalette& pal) {
+    CollageArt::frostedCard(g, dockRc, 26.0f, 238);
 
     Gdiplus::SolidBrush inkBr(Dopamine::Ink());
     Gdiplus::SolidBrush grayBr(Dopamine::AppleGray());
@@ -744,78 +845,95 @@ void MainWindow::drawStudyFloatingDock(Gdiplus::Graphics& g,
     Gdiplus::StringFormat centerFmt;
     centerFmt.SetAlignment(Gdiplus::StringAlignmentCenter);
     centerFmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-
-    // Apple Display 大号数字时钟
-    std::wstring mmss = manager_.getTimer().formatRemainingMMSS();
-    Gdiplus::Font clockFont(CollageArt::displayFamily(), 40.0f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    g.DrawString(mmss.c_str(), -1, &clockFont,
-                 Gdiplus::RectF(dockRc.X + 18.0f, dockRc.Y + 10.0f, 162.0f, 54.0f), nullptr, &inkBr);
-
-    // 当前绑定任务与场景加成
-    const StudyTask* curTask = manager_.findTaskById(manager_.getSelectedTaskId());
-    std::wstring boundTitle = curTask
-        ? (curTask->getSubjectTag() + L" · " + curTask->getTitle())
-        : L"#自由自习 · 单击右侧列表绑定任务";
-    Gdiplus::Font titleFont(CollageArt::cjkFamily(), 12.0f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
     Gdiplus::StringFormat noWrap;
     noWrap.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
     noWrap.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-    g.DrawString(boundTitle.c_str(), -1, &titleFont,
-                 Gdiplus::RectF(dockRc.X + 182.0f, dockRc.Y + 18.0f, dockRc.Width - 198.0f, 20.0f),
-                 &noWrap, &inkBr);
 
-    std::wstring subLine = manager_.getTimer().getPhaseLabel() + L"  ·  " +
-                           manager_.getActiveScene().getSceneName() + L" ×" +
+    // 左侧大号倒计时
+    std::wstring mmss = manager_.getTimer().formatRemainingMMSS();
+    Gdiplus::Font clockFont(CollageArt::displayFamily(), 42.0f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    g.DrawString(mmss.c_str(), -1, &clockFont,
+                 Gdiplus::RectF(dockRc.X + 22.0f, dockRc.Y + 8.0f, 165.0f, 54.0f), nullptr, &inkBr);
+
+    // 中部：当前绑定考研任务（点击直接跳转到独立设置页切换任务！）
+    const StudyTask* curTask = manager_.findTaskById(manager_.getSelectedTaskId());
+    std::wstring taskText = curTask
+        ? (curTask->getSubjectTag() + L" · " + curTask->getTitle() + L"  ›")
+        : L"点击此处选择或新建考研冲刺任务  ›";
+    Gdiplus::RectF taskJumpRc(dockRc.X + 188.0f, dockRc.Y + 12.0f, dockRc.Width - 360.0f, 26.0f);
+    if (currentPage_ == AppPage::HomeStage) hitZones_.push_back({ZONE_STAGE_TASK_JUMP, taskJumpRc});
+
+    Gdiplus::Font titleFont(CollageArt::cjkFamily(), 12.5f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    g.DrawString(taskText.c_str(), -1, &titleFont, taskJumpRc, &noWrap, &inkBr);
+
+    std::wstring subLine = manager_.getTimer().getPhaseLabel() + L" · " +
+                           manager_.getActiveScene().getSceneName() + L" 加成 ×" +
                            std::to_wstring(manager_.getActiveScene().getFocusScoreMultiplier()).substr(0, 4);
     Gdiplus::Font subFont(CollageArt::cjkFamily(), 11.0f, Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     g.DrawString(subLine.c_str(), -1, &subFont,
-                 Gdiplus::RectF(dockRc.X + 182.0f, dockRc.Y + 40.0f, dockRc.Width - 198.0f, 18.0f),
+                 Gdiplus::RectF(dockRc.X + 188.0f, dockRc.Y + 38.0f, dockRc.Width - 360.0f, 18.0f),
                  &noWrap, &grayBr);
 
-    // 多巴胺进度条
-    Gdiplus::RectF trackRc(dockRc.X + 20.0f, dockRc.Y + 68.0f, dockRc.Width - 40.0f, 7.0f);
+    // 右上角轻量时长速切小胶囊 (25m / 50m / 90m)
+    int curDur = manager_.getTimer().getFocusDurationMinutes();
+    const int qMins[3] = {25, 50, 90};
+    const int qZones[3] = {ZONE_STAGE_QUICK_25, ZONE_STAGE_QUICK_50, ZONE_STAGE_QUICK_90};
+    const wchar_t* qLabels[3] = {L"25m", L"50m", L"90m"};
+    Gdiplus::Font tinyBold(CollageArt::cjkFamily(), 10.5f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    for (int i = 0; i < 3; ++i) {
+        Gdiplus::RectF qRc(dockRc.GetRight() - 160.0f + i * 48.0f, dockRc.Y + 15.0f, 44.0f, 24.0f);
+        if (currentPage_ == AppPage::HomeStage) hitZones_.push_back({qZones[i], qRc});
+        bool act = (curDur == qMins[i]);
+        Gdiplus::SolidBrush qBg(act ? Dopamine::Ink() : Gdiplus::Color(255, 236, 236, 242));
+        CollageArt::fillRound(g, qBg, qRc, 12.0f);
+        g.DrawString(qLabels[i], -1, &tinyBold, qRc, &centerFmt, act ? &whiteBr : &inkBr);
+    }
+
+    // 进度细条
+    Gdiplus::RectF trackRc(dockRc.X + 22.0f, dockRc.Y + 62.0f, dockRc.Width - 44.0f, 6.0f);
     Gdiplus::SolidBrush trackBr(Gdiplus::Color(255, 228, 228, 234));
-    CollageArt::fillRound(g, trackBr, trackRc, 3.5f);
+    CollageArt::fillRound(g, trackBr, trackRc, 3.0f);
     float ratio = manager_.getTimer().getProgressRatio();
     if (ratio > 0.005f) {
         Gdiplus::SolidBrush progBr(pal.primaryPop);
         CollageArt::fillRound(g, progBr,
-                              Gdiplus::RectF(trackRc.X, trackRc.Y, trackRc.Width * ratio, 7.0f), 3.5f);
+                              Gdiplus::RectF(trackRc.X, trackRc.Y, trackRc.Width * ratio, 6.0f), 3.0f);
     }
 
-    // 底部 4 个圆角胶囊动作按钮
-    float by = dockRc.Y + 83.0f;
-    Gdiplus::RectF bPlay(dockRc.X + 20.0f, by, 126.0f, 30.0f);
-    Gdiplus::RectF bFin(dockRc.X + 154.0f, by, 118.0f, 30.0f);
-    Gdiplus::RectF bRst(dockRc.X + 280.0f, by, 82.0f, 30.0f);
-    Gdiplus::RectF bAuto(dockRc.X + 370.0f, by, dockRc.Width - 390.0f, 30.0f);
+    // 下排动作胶囊按钮
+    float by = dockRc.Y + 74.0f;
+    Gdiplus::RectF bPlay(dockRc.X + 22.0f, by, 152.0f, 29.0f);
+    Gdiplus::RectF bFin(dockRc.X + 184.0f, by, 134.0f, 29.0f);
+    Gdiplus::RectF bRst(dockRc.X + 328.0f, by, 92.0f, 29.0f);
+    Gdiplus::RectF bAuto(dockRc.X + 430.0f, by, dockRc.Width - 452.0f, 29.0f);
 
-    hitZones_.push_back({ZONE_STAGE_START_PAUSE, bPlay});
-    hitZones_.push_back({ZONE_STAGE_FINISH_NOW,  bFin});
-    hitZones_.push_back({ZONE_STAGE_RESET,       bRst});
-    hitZones_.push_back({ZONE_STAGE_AUTOGLIDE,   bAuto});
+    if (currentPage_ == AppPage::HomeStage) {
+        hitZones_.push_back({ZONE_STAGE_START_PAUSE, bPlay});
+        hitZones_.push_back({ZONE_STAGE_FINISH_NOW,  bFin});
+        hitZones_.push_back({ZONE_STAGE_RESET,       bRst});
+        hitZones_.push_back({ZONE_STAGE_AUTOGLIDE,   bAuto});
+    }
 
     bool running = manager_.getTimer().isRunning();
     Gdiplus::SolidBrush playBg(running ? Dopamine::Tomato() : Dopamine::Cobalt());
-    CollageArt::fillRound(g, playBg, bPlay, 15.0f);
+    CollageArt::fillRound(g, playBg, bPlay, 14.5f);
     Gdiplus::Font btnFont(CollageArt::cjkFamily(), 11.5f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
     g.DrawString(running ? L"❚❚ 暂停专注" : L"▶ 开始专注", -1, &btnFont, bPlay, &centerFmt, &whiteBr);
 
     Gdiplus::SolidBrush softGray(Gdiplus::Color(255, 238, 238, 243));
-    CollageArt::fillRound(g, softGray, bFin, 15.0f);
-    g.DrawString(L"✓ 完成打卡", -1, &btnFont, bFin, &centerFmt, &inkBr);
+    CollageArt::fillRound(g, softGray, bFin, 14.5f);
+    g.DrawString(L"✓ 完成本轮打卡", -1, &btnFont, bFin, &centerFmt, &inkBr);
 
-    CollageArt::fillRound(g, softGray, bRst, 15.0f);
+    CollageArt::fillRound(g, softGray, bRst, 14.5f);
     g.DrawString(L"重置", -1, &btnFont, bRst, &centerFmt, &inkBr);
 
     Gdiplus::SolidBrush autoBg(autoCarouselDemo_ ? Dopamine::Sunny() : Gdiplus::Color(255, 238, 238, 243));
-    CollageArt::fillRound(g, autoBg, bAuto, 15.0f);
-    g.DrawString(autoCarouselDemo_ ? L"轮播:开" : L"轮播:锁", -1, &btnFont, bAuto, &centerFmt, &inkBr);
+    CollageArt::fillRound(g, autoBg, bAuto, 14.5f);
+    g.DrawString(autoCarouselDemo_ ? L"自动轮播: 开启" : L"自动轮播: 锁定", -1, &btnFont, bAuto, &centerFmt, &inkBr);
 }
 
-void MainWindow::drawMusicCabinFloatingDock(Gdiplus::Graphics& g, const Gdiplus::RectF& dockRc) {
-    // Apple Music 风格毛玻璃点歌台悬浮控制舱！
-    CollageArt::frostedCard(g, dockRc, 24.0f, 240);
+void MainWindow::drawHomeCabinMusicDock(Gdiplus::Graphics& g, const Gdiplus::RectF& dockRc) {
+    CollageArt::frostedCard(g, dockRc, 26.0f, 242);
 
     Gdiplus::SolidBrush inkBr(Dopamine::Ink());
     Gdiplus::SolidBrush grayBr(Dopamine::AppleGray());
@@ -830,74 +948,88 @@ void MainWindow::drawMusicCabinFloatingDock(Gdiplus::Graphics& g, const Gdiplus:
     bool doorOpened = (cabinDoorTarget_ > 0.5f);
     const MusicTrack* cur = musicPlayer_.getCurrentTrack();
 
-    // 左侧专辑圆角封面色块 + 音符图标
-    Gdiplus::RectF coverRc(dockRc.X + 18.0f, dockRc.Y + 14.0f, 50.0f, 50.0f);
+    Gdiplus::RectF coverRc(dockRc.X + 20.0f, dockRc.Y + 13.0f, 46.0f, 46.0f);
     Gdiplus::LinearGradientBrush covBr(
         Gdiplus::PointF(coverRc.X, coverRc.Y), Gdiplus::PointF(coverRc.GetRight(), coverRc.GetBottom()),
         Dopamine::Cobalt(), Dopamine::Pink());
-    CollageArt::fillRound(g, covBr, coverRc, 13.0f);
+    CollageArt::fillRound(g, covBr, coverRc, 12.0f);
     CollageArt::icon(g, CollageArt::Icon::Note,
-                     Gdiplus::RectF(coverRc.X + 11.0f, coverRc.Y + 11.0f, 28.0f, 28.0f),
-                     Gdiplus::Color(255, 255, 255, 255), 2.2f);
+                     Gdiplus::RectF(coverRc.X + 10.0f, coverRc.Y + 10.0f, 26.0f, 26.0f),
+                     Gdiplus::Color(255, 255, 255, 255), 2.1f);
 
-    // 曲目主副标题
     std::wstring trackTitle = !doorOpened
-        ? L"五月天 · MojoFamily 森林小木屋"
+        ? L"五月天 · MojoFamily 森林音乐小木屋"
         : (cur ? cur->title : L"选择一首曲目开始放松");
     std::wstring trackSub = !doorOpened
-        ? L"门外串灯已亮起 · 点击下方「推门进屋」或直接点击木屋大门听歌！"
-        : (cur ? (cur->subtitle + (musicPlayer_.isPlaying() ? L"  ·  正在播放" : L"  ·  已暂停")) : L"");
+        ? L"点击上方小木屋大门或下方「推门进屋听歌」，进去听首五月天放松一下吧！"
+        : (cur ? (cur->subtitle + (musicPlayer_.isPlaying() ? L"  ·  ♪ 正在播放" : L"  ·  已暂停")) : L"");
 
     Gdiplus::Font tFont(CollageArt::cjkFamily(), 13.5f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
     Gdiplus::Font sFont(CollageArt::cjkFamily(), 11.0f, Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     g.DrawString(trackTitle.c_str(), -1, &tFont,
-                 Gdiplus::RectF(dockRc.X + 80.0f, dockRc.Y + 16.0f, dockRc.Width - 96.0f, 22.0f),
+                 Gdiplus::RectF(dockRc.X + 78.0f, dockRc.Y + 14.0f, dockRc.Width - 96.0f, 22.0f),
                  &noWrap, &inkBr);
     g.DrawString(trackSub.c_str(), -1, &sFont,
-                 Gdiplus::RectF(dockRc.X + 80.0f, dockRc.Y + 40.0f, dockRc.Width - 96.0f, 18.0f),
+                 Gdiplus::RectF(dockRc.X + 78.0f, dockRc.Y + 38.0f, dockRc.Width - 96.0f, 18.0f),
                  &noWrap, &grayBr);
 
-    // 下排交互按钮：推门进屋/掩门 | 上一首 | 播放/暂停 | 下一首 | 导入本地 MP3
-    float by = dockRc.Y + 78.0f;
-    Gdiplus::RectF bDoor(dockRc.X + 18.0f, by, 132.0f, 32.0f);
-    Gdiplus::RectF bPrev(dockRc.X + 158.0f, by, 44.0f, 32.0f);
-    Gdiplus::RectF bPlay(dockRc.X + 208.0f, by, 96.0f, 32.0f);
-    Gdiplus::RectF bNext(dockRc.X + 310.0f, by, 44.0f, 32.0f);
-    Gdiplus::RectF bImp(dockRc.X + 362.0f, by, dockRc.Width - 380.0f, 32.0f);
+    float by = dockRc.Y + 70.0f;
+    Gdiplus::RectF bDoor(dockRc.X + 20.0f, by, 142.0f, 31.0f);
+    Gdiplus::RectF bPrev(dockRc.X + 172.0f, by, 48.0f, 31.0f);
+    Gdiplus::RectF bPlay(dockRc.X + 226.0f, by, 108.0f, 31.0f);
+    Gdiplus::RectF bNext(dockRc.X + 340.0f, by, 48.0f, 31.0f);
+    Gdiplus::RectF bImp(dockRc.X + 398.0f, by, 114.0f, 31.0f);
+    Gdiplus::RectF bList(dockRc.X + 520.0f, by, dockRc.Width - 540.0f, 31.0f);
 
-    hitZones_.push_back({ZONE_CABIN_DOOR_BTN,   bDoor});
-    hitZones_.push_back({ZONE_MUSIC_PREV,       bPrev});
-    hitZones_.push_back({ZONE_MUSIC_PLAY_PAUSE, bPlay});
-    hitZones_.push_back({ZONE_MUSIC_NEXT,       bNext});
-    hitZones_.push_back({ZONE_MUSIC_IMPORT,     bImp});
+    if (currentPage_ == AppPage::HomeStage) {
+        hitZones_.push_back({ZONE_CABIN_DOOR_BTN,     bDoor});
+        hitZones_.push_back({ZONE_MUSIC_PREV,         bPrev});
+        hitZones_.push_back({ZONE_MUSIC_PLAY_PAUSE,   bPlay});
+        hitZones_.push_back({ZONE_MUSIC_NEXT,         bNext});
+        hitZones_.push_back({ZONE_MUSIC_IMPORT,       bImp});
+        hitZones_.push_back({ZONE_HOME_OPEN_PLAYLIST, bList});
+    }
 
     Gdiplus::Font btnFont(CollageArt::cjkFamily(), 11.5f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
 
     Gdiplus::SolidBrush doorBg(doorOpened ? Dopamine::Sunny() : Dopamine::Orange());
-    CollageArt::fillRound(g, doorBg, bDoor, 16.0f);
+    CollageArt::fillRound(g, doorBg, bDoor, 15.5f);
     g.DrawString(doorOpened ? L"掩上木门" : L"推门进屋听歌", -1, &btnFont, bDoor, &centerFmt,
                  doorOpened ? &inkBr : &whiteBr);
 
     Gdiplus::SolidBrush softPill(Gdiplus::Color(255, 236, 236, 242));
-    CollageArt::fillRound(g, softPill, bPrev, 16.0f);
+    CollageArt::fillRound(g, softPill, bPrev, 15.5f);
     CollageArt::icon(g, CollageArt::Icon::Prev,
-                     Gdiplus::RectF(bPrev.X + 13.0f, bPrev.Y + 7.0f, 18.0f, 18.0f), Dopamine::Ink(), 1.8f);
+                     Gdiplus::RectF(bPrev.X + 15.0f, bPrev.Y + 6.5f, 18.0f, 18.0f), Dopamine::Ink(), 1.8f);
 
     Gdiplus::SolidBrush playBg(musicPlayer_.isPlaying() ? Dopamine::Pink() : Dopamine::Cobalt());
-    CollageArt::fillRound(g, playBg, bPlay, 16.0f);
+    CollageArt::fillRound(g, playBg, bPlay, 15.5f);
     g.DrawString(musicPlayer_.isPlaying() ? L"❚❚ 暂停" : L"▶ 播放", -1, &btnFont, bPlay, &centerFmt, &whiteBr);
 
-    CollageArt::fillRound(g, softPill, bNext, 16.0f);
+    CollageArt::fillRound(g, softPill, bNext, 15.5f);
     CollageArt::icon(g, CollageArt::Icon::Next,
-                     Gdiplus::RectF(bNext.X + 13.0f, bNext.Y + 7.0f, 18.0f, 18.0f), Dopamine::Ink(), 1.8f);
+                     Gdiplus::RectF(bNext.X + 15.0f, bNext.Y + 6.5f, 18.0f, 18.0f), Dopamine::Ink(), 1.8f);
 
     Gdiplus::SolidBrush impBg(Gdiplus::Color(255, 232, 240, 254));
-    CollageArt::fillRound(g, impBg, bImp, 16.0f);
+    CollageArt::fillRound(g, impBg, bImp, 15.5f);
     Gdiplus::SolidBrush cobaltText(Dopamine::Cobalt());
     g.DrawString(L"＋ 导入MP3", -1, &btnFont, bImp, &centerFmt, &cobaltText);
+
+    CollageArt::fillRound(g, softPill, bList, 15.5f);
+    g.DrawString(L"歌单管理 ›", -1, &btnFont, bList, &centerFmt, &inkBr);
 }
 
-void MainWindow::drawRightBentoWorkspace(Gdiplus::Graphics& g, const Gdiplus::RectF& rightArea) {
+// ============================================================================
+// 页面二：Apple 系统设置风独立任务、歌单与控制中心界面 (SettingsHub)
+// ============================================================================
+void MainWindow::drawFullSettingsPage(Gdiplus::Graphics& g, int w, int h, float slideOffsetX) {
+    Gdiplus::SolidBrush pageBg(Dopamine::AppleBg());
+    g.FillRectangle(&pageBg, slideOffsetX, 0.0f, static_cast<float>(w), static_cast<float>(h));
+
+    float containerW = static_cast<float>((std::min)(1040, w - 64));
+    if (containerW < 560.0f) containerW = static_cast<float>(w - 32);
+    float cx = (w - containerW) * 0.5f + slideOffsetX;
+
     Gdiplus::SolidBrush whiteCard(Gdiplus::Color(255, 255, 255, 255));
     Gdiplus::SolidBrush inkBr(Dopamine::Ink());
     Gdiplus::SolidBrush grayBr(Dopamine::AppleGray());
@@ -905,181 +1037,166 @@ void MainWindow::drawRightBentoWorkspace(Gdiplus::Graphics& g, const Gdiplus::Re
     centerFmt.SetAlignment(Gdiplus::StringAlignmentCenter);
     centerFmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
 
+    Gdiplus::Font bold14(CollageArt::cjkFamily(), 13.5f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
     Gdiplus::Font bold12(CollageArt::cjkFamily(), 12.0f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    Gdiplus::Font bold11(CollageArt::cjkFamily(), 11.0f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    Gdiplus::Font reg11(CollageArt::cjkFamily(), 11.0f, Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font bold11(CollageArt::cjkFamily(), 11.5f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    Gdiplus::Font reg11(CollageArt::cjkFamily(), 11.5f, Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
 
-    // ==================== Bento Card 1：顶栏苹果灵动状态胶囊卡 ====================
-    Gdiplus::RectF topCard(rightArea.X, rightArea.Y, rightArea.Width, 60.0f);
-    CollageArt::softShadow(g, topCard, 20.0f, 8.0f, 30);
-    CollageArt::fillRound(g, whiteCard, topCard, 20.0f);
+    // ==================== 1. 顶部 Apple 导航返回栏 ====================
+    Gdiplus::RectF backBtn(cx, 20.0f, 168.0f, 40.0f);
+    if (currentPage_ == AppPage::SettingsHub) hitZones_.push_back({ZONE_SET_BACK_HOME, backBtn});
+    Gdiplus::SolidBrush backBg(hoveredZoneId_ == ZONE_SET_BACK_HOME
+        ? CollageArt::darker(Dopamine::Cobalt(), 0.88f) : Dopamine::Ink());
+    CollageArt::softShadow(g, backBtn, 20.0f, 6.0f, 36);
+    CollageArt::fillRound(g, backBg, backBtn, 20.0f);
+    g.DrawString(L"‹  返回沉浸主界面", -1, &bold12, backBtn, &centerFmt, &whiteCard);
 
-    // 多巴胺番茄徽章
-    Gdiplus::RectF tomPill(topCard.X + 14.0f, topCard.Y + 13.0f, 102.0f, 34.0f);
-    Gdiplus::SolidBrush tomBg(Gdiplus::Color(255, 255, 241, 240));
-    CollageArt::fillRound(g, tomBg, tomPill, 17.0f);
-    CollageArt::icon(g, CollageArt::Icon::Tomato,
-                     Gdiplus::RectF(tomPill.X + 10.0f, tomPill.Y + 7.0f, 19.0f, 19.0f), Dopamine::Tomato(), 2.0f);
-    std::wstring tomTxt = std::to_wstring(manager_.getConfig().totalPomodoroCount) + L" 番茄";
-    Gdiplus::SolidBrush tomFg(Dopamine::Tomato());
-    g.DrawString(tomTxt.c_str(), -1, &bold12,
-                 Gdiplus::RectF(tomPill.X + 28.0f, tomPill.Y, tomPill.Width - 32.0f, tomPill.Height),
-                 &centerFmt, &tomFg);
+    // 居中三栏式 Apple Segmented Tab
+    Gdiplus::RectF tabTrack(cx + containerW * 0.5f - 220.0f, 20.0f, 440.0f, 40.0f);
+    Gdiplus::SolidBrush trackBr(Gdiplus::Color(255, 229, 229, 235));
+    CollageArt::fillRound(g, trackBr, tabTrack, 14.0f);
 
-    // 细雨白噪音开关胶囊
-    bool rainOn = audio_.isRainNoisePlaying();
-    Gdiplus::RectF rainPill(tomPill.GetRight() + 8.0f, topCard.Y + 13.0f, 94.0f, 34.0f);
-    hitZones_.push_back({ZONE_TOP_AUDIO_BTN, rainPill});
-    Gdiplus::SolidBrush rainBg(rainOn ? Dopamine::Lime() : Gdiplus::Color(255, 242, 242, 247));
-    CollageArt::fillRound(g, rainBg, rainPill, 17.0f);
-    CollageArt::icon(g, rainOn ? CollageArt::Icon::Speaker : CollageArt::Icon::SpeakerMute,
-                     Gdiplus::RectF(rainPill.X + 10.0f, rainPill.Y + 8.0f, 18.0f, 18.0f), Dopamine::Ink(), 1.9f);
-    g.DrawString(rainOn ? L"雨声开" : L"雨声关", -1, &bold11,
-                 Gdiplus::RectF(rainPill.X + 26.0f, rainPill.Y, rainPill.Width - 30.0f, rainPill.Height),
-                 &centerFmt, &inkBr);
-
-    // Apple Dynamic Island 风格木屋音乐随身听胶囊（随时一键切歌/跳去五月天木屋！）
-    bool musOn = musicPlayer_.isPlaying();
-    Gdiplus::RectF musPill(rainPill.GetRight() + 8.0f, topCard.Y + 13.0f, 108.0f, 34.0f);
-    hitZones_.push_back({ZONE_TOP_MUSIC_PILL, musPill});
-    Gdiplus::SolidBrush musBg(musOn ? Dopamine::Ink() : Gdiplus::Color(255, 242, 242, 247));
-    CollageArt::fillRound(g, musBg, musPill, 17.0f);
-    g.DrawString(musOn ? L"♪ 木屋播放中" : L"♪ 五月天木屋", -1, &bold11, musPill, &centerFmt,
-                 musOn ? &whiteCard : &inkBr);
-
-    // 导出周报胶囊 & 右上角主行动胶囊
-    Gdiplus::RectF ctaPill(topCard.GetRight() - 108.0f, topCard.Y + 12.0f, 94.0f, 36.0f);
-    hitZones_.push_back({ZONE_TOP_PRIMARY_CTA, ctaPill});
-    bool inCabin = manager_.getActiveScene().isMusicRelaxScene();
-    Gdiplus::SolidBrush ctaBg(inCabin ? Dopamine::Orange() : Dopamine::Cobalt());
-    CollageArt::fillRound(g, ctaBg, ctaPill, 18.0f);
-    g.DrawString(inCabin ? (cabinDoorTarget_ > 0.5f ? L"掩上木门" : L"推门听歌")
-                         : (manager_.getTimer().isRunning() ? L"暂停专注" : L"立即专注"),
-                 -1, &bold12, ctaPill, &centerFmt, &whiteCard);
-
-    if (ctaPill.X - (musPill.GetRight() + 8.0f) >= 72.0f) {
-        Gdiplus::RectF expPill(musPill.GetRight() + 8.0f, topCard.Y + 13.0f, 76.0f, 34.0f);
-        hitZones_.push_back({ZONE_TOP_EXPORT_BTN, expPill});
-        Gdiplus::SolidBrush expBg(Gdiplus::Color(255, 242, 242, 247));
-        CollageArt::fillRound(g, expBg, expPill, 17.0f);
-        g.DrawString(L"导出周报", -1, &bold11, expPill, &centerFmt, &inkBr);
+    struct TabDef { int zid; SettingsTab tab; const wchar_t* title; };
+    const TabDef tabs[3] = {
+        {ZONE_SET_TAB_TASKS,    SettingsTab::Tasks,    L"考研冲刺任务"},
+        {ZONE_SET_TAB_PLAYLIST, SettingsTab::Playlist, L"五月天木屋歌单"},
+        {ZONE_SET_TAB_HISTORY,  SettingsTab::History,  L"专注打卡流水"}
+    };
+    float tw = (tabTrack.Width - 8.0f) / 3.0f;
+    for (int i = 0; i < 3; ++i) {
+        Gdiplus::RectF tRc(tabTrack.X + 4.0f + i * tw, tabTrack.Y + 4.0f, tw - 1.0f, 32.0f);
+        if (currentPage_ == AppPage::SettingsHub) hitZones_.push_back({tabs[i].zid, tRc});
+        bool act = (settingsTab_ == tabs[i].tab);
+        if (act) {
+            CollageArt::softShadow(g, tRc, 10.0f, 4.0f, 28);
+            CollageArt::fillRound(g, whiteCard, tRc, 10.0f);
+            g.DrawString(tabs[i].title, -1, &bold12, tRc, &centerFmt, &inkBr);
+        } else {
+            g.DrawString(tabs[i].title, -1, &reg11, tRc, &centerFmt, &grayBr);
+        }
     }
 
-    // ==================== Bento Card 2：美式模切拼贴场景切换贴纸墙 (5 枚拼贴 Logo) ====================
-    Gdiplus::RectF sceneCard(rightArea.X, rightArea.Y + 72.0f, rightArea.Width, 118.0f);
-    CollageArt::softShadow(g, sceneCard, 22.0f, 8.0f, 30);
-    CollageArt::fillRound(g, whiteCard, sceneCard, 22.0f);
+    // 右上角累计专注能量摘要
+    std::wstring statStr = L"今日专注 " + std::to_wstring(manager_.getTodayFocusedMinutes()) +
+                           L"m  ·  能量 " + std::to_wstring(manager_.getConfig().totalFocusPoints);
+    Gdiplus::StringFormat rightFmt;
+    rightFmt.SetAlignment(Gdiplus::StringAlignmentFar);
+    rightFmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
+    g.DrawString(statStr.c_str(), -1, &bold11,
+                 Gdiplus::RectF(tabTrack.GetRight() + 10.0f, 20.0f,
+                                cx + containerW - tabTrack.GetRight() - 12.0f, 40.0f),
+                 &rightFmt, &grayBr);
 
-    g.DrawString(L"SCENE COLLAGE · 美式拼贴场景切换（含五月天 MojoFamily 音乐屋）", -1, &bold11,
-                 Gdiplus::PointF(sceneCard.X + 18.0f, sceneCard.Y + 11.0f), &inkBr);
+    // ==================== 2. 番茄钟与环境偏好设置卡片 (y = 76..182) ====================
+    Gdiplus::RectF prefCard(cx, 76.0f, containerW, 106.0f);
+    CollageArt::softShadow(g, prefCard, 22.0f, 10.0f, 28);
+    CollageArt::fillRound(g, whiteCard, prefCard, 22.0f);
 
-    int nScenes = static_cast<int>(manager_.getSceneCount());
-    float padX = 16.0f;
-    float gapS = 9.0f;
-    float badgeW = (sceneCard.Width - padX * 2.0f - gapS * (nScenes - 1)) / static_cast<float>(nScenes);
-    for (int i = 0; i < nScenes; ++i) {
-        Gdiplus::RectF bRc(sceneCard.X + padX + i * (badgeW + gapS),
-                           sceneCard.Y + 36.0f, badgeW, 70.0f);
-        int zid = ZONE_SCENE_LOGO_BASE + i;
-        hitZones_.push_back({zid, bRc});
-        bool isAct = (manager_.getActiveSceneIndex() == i);
-        bool isHov = (hoveredZoneId_ == zid);
-        manager_.getSceneAt(static_cast<size_t>(i)).renderCollageLogo(
-            g, bRc, isAct, isHov, animTimeSec_);
-    }
+    g.DrawString(L"番茄钟时长、考研目标日与环境音效设置", -1, &bold12,
+                 Gdiplus::PointF(prefCard.X + 24.0f, prefCard.Y + 14.0f), &inkBr);
 
-    // ==================== Bento Card 3：iOS 分段番茄时长器 + 多巴胺科目贴纸频道 ====================
-    Gdiplus::RectF modeCard(rightArea.X, rightArea.Y + 202.0f, rightArea.Width, 116.0f);
-    CollageArt::softShadow(g, modeCard, 22.0f, 8.0f, 30);
-    CollageArt::fillRound(g, whiteCard, modeCard, 22.0f);
-
-    // Apple iOS Segmented Control 轨道
-    Gdiplus::RectF segTrack(modeCard.X + 16.0f, modeCard.Y + 14.0f, modeCard.Width - 32.0f, 40.0f);
-    Gdiplus::SolidBrush segTrackBr(Gdiplus::Color(255, 239, 239, 244));
-    CollageArt::fillRound(g, segTrackBr, segTrack, 13.0f);
+    // 左侧：iOS 分段时长器
+    Gdiplus::RectF durTrack(prefCard.X + 24.0f, prefCard.Y + 46.0f, 440.0f, 42.0f);
+    Gdiplus::SolidBrush durTrackBr(Gdiplus::Color(255, 240, 240, 245));
+    CollageArt::fillRound(g, durTrackBr, durTrack, 13.0f);
 
     int curDur = manager_.getTimer().getFocusDurationMinutes();
-    struct SegOpt { int zid; int mins; const wchar_t* label; };
-    const SegOpt segs[4] = {
-        {ZONE_DUR_25,     25, L"25m 经典番茄"},
-        {ZONE_DUR_50,     50, L"50m 深度刷题"},
-        {ZONE_DUR_90,     90, L"90m 真题模考"},
-        {ZONE_DUR_CUSTOM, -1, L"自定义时长..."}
+    struct DurSeg { int zid; int mins; const wchar_t* text; };
+    const DurSeg dsegs[4] = {
+        {ZONE_SET_DUR_25,     25, L"25m 经典"},
+        {ZONE_SET_DUR_50,     50, L"50m 刷题"},
+        {ZONE_SET_DUR_90,     90, L"90m 模考"},
+        {ZONE_SET_DUR_CUSTOM, -1, L"自定义..."}
     };
-    float sw = (segTrack.Width - 6.0f) / 4.0f;
+    float dw = (durTrack.Width - 6.0f) / 4.0f;
     for (int i = 0; i < 4; ++i) {
-        Gdiplus::RectF sRc(segTrack.X + 3.0f + i * sw, segTrack.Y + 3.0f, sw - 1.0f, 34.0f);
-        hitZones_.push_back({segs[i].zid, sRc});
-        bool act = (segs[i].mins == curDur) ||
-                   (segs[i].mins == -1 && curDur != 25 && curDur != 50 && curDur != 90);
+        Gdiplus::RectF dRc(durTrack.X + 3.0f + i * dw, durTrack.Y + 4.0f, dw - 1.0f, 34.0f);
+        if (currentPage_ == AppPage::SettingsHub) hitZones_.push_back({dsegs[i].zid, dRc});
+        bool act = (dsegs[i].mins == curDur) ||
+                   (dsegs[i].mins == -1 && curDur != 25 && curDur != 50 && curDur != 90);
         if (act) {
-            CollageArt::softShadow(g, sRc, 10.0f, 4.0f, 28);
-            CollageArt::fillRound(g, whiteCard, sRc, 10.0f);
-            g.DrawString(segs[i].label, -1, &bold11, sRc, &centerFmt, &inkBr);
+            CollageArt::softShadow(g, dRc, 10.0f, 4.0f, 24);
+            CollageArt::fillRound(g, whiteCard, dRc, 10.0f);
+            g.DrawString(dsegs[i].text, -1, &bold11, dRc, &centerFmt, &inkBr);
         } else {
-            g.DrawString(segs[i].label, -1, &reg11, sRc, &centerFmt, &grayBr);
+            g.DrawString(dsegs[i].text, -1, &reg11, dRc, &centerFmt, &grayBr);
         }
     }
 
-    // 多巴胺彩色科目筛选胶囊 + 音乐歌单入口
-    struct TagChip { int zid; const wchar_t* text; const wchar_t* val; Gdiplus::Color popCol; };
-    const TagChip chips[6] = {
-        {ZONE_TAG_ALL,      L"全部任务",  L"",         Dopamine::Ink()},
-        {ZONE_TAG_MATH,     L"#考研数学", L"#考研数学", Dopamine::Cobalt()},
-        {ZONE_TAG_ENG,      L"#考研英语", L"#考研英语", Dopamine::Pink()},
-        {ZONE_TAG_POL,      L"#考研政治", L"#考研政治", Dopamine::Tomato()},
-        {ZONE_TAG_PRO,      L"#专业课",   L"#专业课",   Dopamine::Kelly()},
-        {ZONE_TAG_PLAYLIST, L"♪ 木屋歌单", L"__MUSIC__", Dopamine::Orange()}
+    // 右侧：修改考研日期 + 雨声开关 + 导出周报
+    float rx = durTrack.GetRight() + 16.0f;
+    Gdiplus::RectF examSetBtn(rx, prefCard.Y + 48.0f, 198.0f, 38.0f);
+    Gdiplus::RectF rainSetBtn(examSetBtn.GetRight() + 12.0f, prefCard.Y + 48.0f, 146.0f, 38.0f);
+    Gdiplus::RectF csvSetBtn(rainSetBtn.GetRight() + 12.0f, prefCard.Y + 48.0f,
+                             (std::max)(110.0f, prefCard.GetRight() - 24.0f - (rainSetBtn.GetRight() + 12.0f)), 38.0f);
+
+    if (currentPage_ == AppPage::SettingsHub) {
+        hitZones_.push_back({ZONE_SET_EXAM_DATE,   examSetBtn});
+        hitZones_.push_back({ZONE_SET_RAIN_SWITCH, rainSetBtn});
+        hitZones_.push_back({ZONE_SET_EXPORT_CSV,  csvSetBtn});
+    }
+
+    Gdiplus::SolidBrush softGrayPill(Gdiplus::Color(255, 242, 242, 247));
+    CollageArt::fillRound(g, softGrayPill, examSetBtn, 14.0f);
+    std::wstring exTxt = L"考研日: " + manager_.getConfig().examDate;
+    g.DrawString(exTxt.c_str(), -1, &bold11, examSetBtn, &centerFmt, &inkBr);
+
+    bool rainOn = audio_.isRainNoisePlaying();
+    Gdiplus::SolidBrush rainSetBg(rainOn ? Dopamine::Lime() : Gdiplus::Color(255, 242, 242, 247));
+    CollageArt::fillRound(g, rainSetBg, rainSetBtn, 14.0f);
+    g.DrawString(rainOn ? L"雨声白噪音: 开" : L"雨声白噪音: 关", -1, &bold11, rainSetBtn, &centerFmt, &inkBr);
+
+    Gdiplus::SolidBrush csvBg(Gdiplus::Color(255, 232, 240, 254));
+    CollageArt::fillRound(g, csvBg, csvSetBtn, 14.0f);
+    Gdiplus::SolidBrush cobaltFg(Dopamine::Cobalt());
+    g.DrawString(L"导出CSV周报", -1, &bold11, csvSetBtn, &centerFmt, &cobaltFg);
+
+    // ==================== 3. 主列表与任务管理大 Bento 卡片 (y = 198 .. 底部) ====================
+    Gdiplus::RectF mainCard(cx, 198.0f, containerW, static_cast<float>((std::max)(260, h - 220)));
+    CollageArt::softShadow(g, mainCard, 24.0f, 12.0f, 30);
+    CollageArt::fillRound(g, whiteCard, mainCard, 24.0f);
+
+    // 卡片顶部：多巴胺彩色科目筛选胶囊条
+    struct TagChip { int zid; const wchar_t* text; const wchar_t* val; Gdiplus::Color col; };
+    const TagChip chips[5] = {
+        {ZONE_TAG_ALL,  L"全部科目",  L"",         Dopamine::Ink()},
+        {ZONE_TAG_MATH, L"#考研数学", L"#考研数学", Dopamine::Cobalt()},
+        {ZONE_TAG_ENG,  L"#考研英语", L"#考研英语", Dopamine::Pink()},
+        {ZONE_TAG_POL,  L"#考研政治", L"#考研政治", Dopamine::Tomato()},
+        {ZONE_TAG_PRO,  L"#专业课",   L"#专业课",   Dopamine::Kelly()}
     };
-    float tx = modeCard.X + 16.0f;
-    float chipGap = 7.0f;
-    float chipW = (modeCard.Width - 32.0f - chipGap * 5.0f) / 6.0f;
-    for (int i = 0; i < 6; ++i) {
-        Gdiplus::RectF cRc(tx + i * (chipW + chipGap), modeCard.Y + 68.0f, chipW, 32.0f);
-        hitZones_.push_back({chips[i].zid, cRc});
-
-        bool selected = false;
-        if (chips[i].zid == ZONE_TAG_PLAYLIST) {
-            selected = (listMode_ == RightListMode::Playlist);
-        } else {
-            selected = (listMode_ == RightListMode::Tasks && activeTagFilter_ == chips[i].val);
-        }
-
-        if (selected) {
-            Gdiplus::SolidBrush popBr(chips[i].popCol);
-            CollageArt::fillRound(g, popBr, cRc, 16.0f);
+    float chipStartX = mainCard.X + 26.0f;
+    for (int i = 0; i < 5; ++i) {
+        Gdiplus::RectF cRc(chipStartX + i * 116.0f, mainCard.Y + 22.0f, 106.0f, 34.0f);
+        if (currentPage_ == AppPage::SettingsHub) hitZones_.push_back({chips[i].zid, cRc});
+        bool sel = (settingsTab_ == SettingsTab::Tasks && activeTagFilter_ == chips[i].val);
+        if (sel) {
+            Gdiplus::SolidBrush popBr(chips[i].col);
+            CollageArt::fillRound(g, popBr, cRc, 17.0f);
             g.DrawString(chips[i].text, -1, &bold11, cRc, &centerFmt, &whiteCard);
         } else {
-            Gdiplus::SolidBrush tintBg(CollageArt::withAlpha(chips[i].popCol, 22));
-            CollageArt::fillRound(g, tintBg, cRc, 16.0f);
-            Gdiplus::SolidBrush fgBr(chips[i].popCol);
+            Gdiplus::SolidBrush tintBr(CollageArt::withAlpha(chips[i].col, 22));
+            CollageArt::fillRound(g, tintBr, cRc, 17.0f);
+            Gdiplus::SolidBrush fgBr(chips[i].col);
             g.DrawString(chips[i].text, -1, &bold11, cRc, &centerFmt, &fgBr);
         }
     }
 
-    // ==================== Bento Card 4：考研冲刺任务秒加 & 列表工作舱 ====================
-    Gdiplus::RectF listCard(rightArea.X, rightArea.Y + 330.0f,
-                            rightArea.Width, rightArea.GetBottom() - (rightArea.Y + 330.0f));
-    CollageArt::softShadow(g, listCard, 24.0f, 10.0f, 32);
-    CollageArt::fillRound(g, whiteCard, listCard, 24.0f);
+    // Apple 输入框灰色圆角底壳 (对应 edtQuickTask_ y=286)
+    Gdiplus::RectF inputPill(mainCard.X + 26.0f, 276.0f, mainCard.Width - 52.0f, 42.0f);
+    CollageArt::fillRound(g, softGrayPill, inputPill, 14.0f);
 
-    // Apple 浅灰圆角输入槽外壳（包裹 edtQuickTask_）
-    Gdiplus::RectF inputPill(listCard.X + 18.0f, listCard.Y + 15.0f, listCard.Width - 36.0f, 40.0f);
-    Gdiplus::SolidBrush inputBg(Gdiplus::Color(255, 242, 242, 247));
-    CollageArt::fillRound(g, inputBg, inputPill, 14.0f);
-
-    // 列表小标题（位于自绘按钮组下方、原生列表上方）
-    std::wstring secTitle;
-    if (listMode_ == RightListMode::Tasks) {
-        secTitle = L"今日冲刺清单（当前新增科目 " + selectedQuickTag_ +
-                   L"  ·  今日已专注 " + std::to_wstring(manager_.getTodayFocusedMinutes()) + L" 分钟）";
-    } else if (listMode_ == RightListMode::History) {
-        secTitle = L"专注打卡历史流水（本地文件流自动持久化 history.dat）";
+    // 列表上方说明行 (y=376)
+    std::wstring hintText;
+    if (settingsTab_ == SettingsTab::Tasks) {
+        hintText = L"当前默认新增归属科目：" + selectedQuickTag_ + L"  ·  提示：单击任务即可将其绑定至主界面番茄钟，双击标记完成";
+    } else if (settingsTab_ == SettingsTab::Playlist) {
+        hintText = L"五月天小木屋歌单  ·  单击任意曲目立即试听，点击右上「＋ 导入本地MP3」可添加电脑中的真实音乐文件";
     } else {
-        secTitle = L"五月天小木屋歌单（单击曲目立即播放 · 支持导入本地 MP3）";
+        hintText = L"专注打卡历史流水  ·  所有记录均已通过 C++ <fstream> 自动持久化至本地 data/history.dat";
     }
-    g.DrawString(secTitle.c_str(), -1, &bold11,
-                 Gdiplus::PointF(listCard.X + 18.0f, listCard.Y + 112.0f), &grayBr);
+    g.DrawString(hintText.c_str(), -1, &reg11,
+                 Gdiplus::PointF(mainCard.X + 26.0f, 376.0f), &grayBr);
 }
 
 void MainWindow::drawOwnerDrawButton(const DRAWITEMSTRUCT* dis) {
@@ -1097,7 +1214,6 @@ void MainWindow::drawOwnerDrawButton(const DRAWITEMSTRUCT* dis) {
         g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
         g.SetTextRenderingHint(Gdiplus::TextRenderingHintClearTypeGridFit);
 
-        // 先铺上 Bento 卡片纯白底色，使圆角按钮四角完全无毛边！
         Gdiplus::SolidBrush cardWhite(Gdiplus::Color(255, 255, 255, 255));
         g.FillRectangle(&cardWhite, 0, 0, w, h);
 
@@ -1114,18 +1230,18 @@ void MainWindow::drawOwnerDrawButton(const DRAWITEMSTRUCT* dis) {
         } else if (dis->CtlID == IDC_BTN_DEL_TASK) {
             bgCol = pressed ? Dopamine::Tomato() : Gdiplus::Color(255, 255, 240, 238);
             fgCol = pressed ? Gdiplus::Color(255, 255, 255, 255) : Dopamine::Tomato();
-        } else if (dis->CtlID == IDC_BTN_TOGGLE_VIEW) {
-            bgCol = pressed ? CollageArt::darker(Dopamine::Sunny(), 0.9f) : Gdiplus::Color(255, 255, 246, 212);
+        } else if (dis->CtlID == IDC_BTN_EXTRA_ACTION) {
+            bgCol = pressed ? CollageArt::darker(Dopamine::Sunny(), 0.9f) : Gdiplus::Color(255, 255, 245, 208);
             fgCol = Dopamine::Ink();
         }
 
         Gdiplus::RectF pillRc(1.0f, 1.0f, static_cast<float>(w - 2), static_cast<float>(h - 2));
         Gdiplus::SolidBrush pillBr(bgCol);
-        CollageArt::fillRound(g, pillBr, pillRc, 14.0f);
+        CollageArt::fillRound(g, pillBr, pillRc, 15.0f);
 
         wchar_t label[64] = {0};
         GetWindowTextW(dis->hwndItem, label, 63);
-        Gdiplus::Font btnFont(CollageArt::cjkFamily(), 11.5f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+        Gdiplus::Font btnFont(CollageArt::cjkFamily(), 12.0f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
         Gdiplus::SolidBrush textBr(fgCol);
         Gdiplus::StringFormat fmt;
         fmt.SetAlignment(Gdiplus::StringAlignmentCenter);
@@ -1145,13 +1261,12 @@ LRESULT MainWindow::handleListViewCustomDraw(LPNMLVCUSTOMDRAW lvcd) {
             return CDRF_NOTIFYITEMDRAW;
         case CDDS_ITEMPREPAINT: {
             int row = static_cast<int>(lvcd->nmcd.dwItemSpec);
-            // 苹果极简斑马浅底色
             lvcd->clrTextBk = (row % 2 == 0) ? RGB(255, 255, 255) : RGB(249, 249, 252);
             lvcd->clrText   = RGB(27, 27, 38);
             return CDRF_NOTIFYSUBITEMDRAW;
         }
         case CDDS_ITEMPREPAINT | CDDS_SUBITEM: {
-            if (listMode_ == RightListMode::Tasks && lvcd->iSubItem == 1) {
+            if (settingsTab_ == SettingsTab::Tasks && lvcd->iSubItem == 1) {
                 wchar_t buf[64] = {0};
                 ListView_GetItemText(listView_, static_cast<int>(lvcd->nmcd.dwItemSpec), 1, buf, 63);
                 std::wstring tag(buf);
@@ -1159,7 +1274,7 @@ LRESULT MainWindow::handleListViewCustomDraw(LPNMLVCUSTOMDRAW lvcd) {
                 else if (tag.find(L"英语") != std::wstring::npos) lvcd->clrText = RGB(219, 39, 119);
                 else if (tag.find(L"政治") != std::wstring::npos) lvcd->clrText = RGB(225, 45, 45);
                 else if (tag.find(L"专业") != std::wstring::npos) lvcd->clrText = RGB(22, 163, 92);
-            } else if (listMode_ == RightListMode::Playlist && lvcd->iSubItem == 0) {
+            } else if (settingsTab_ == SettingsTab::Playlist && lvcd->iSubItem == 0) {
                 lvcd->clrText = RGB(37, 79, 232);
             } else {
                 lvcd->clrText = RGB(27, 27, 38);
@@ -1198,7 +1313,6 @@ void MainWindow::onLButtonDown(int x, int y) {
     }
     if (hit == -1) return;
 
-    // 5 枚美式拼贴场景切换 Logo 点击
     if (hit >= ZONE_SCENE_LOGO_BASE && hit < ZONE_SCENE_LOGO_BASE + 10) {
         autoCarouselDemo_ = false;
         glideToScene(hit - ZONE_SCENE_LOGO_BASE, 0);
@@ -1207,6 +1321,32 @@ void MainWindow::onLButtonDown(int x, int y) {
     }
 
     switch (hit) {
+        // ===== 主界面 <-> 独立设置中心页 路由跳转 =====
+        case ZONE_HOME_OPEN_SETTINGS:
+        case ZONE_STAGE_TASK_JUMP:
+            navigateToPage(AppPage::SettingsHub, SettingsTab::Tasks);
+            return;
+        case ZONE_HOME_OPEN_PLAYLIST:
+            navigateToPage(AppPage::SettingsHub, SettingsTab::Playlist);
+            return;
+        case ZONE_SET_BACK_HOME:
+            navigateToPage(AppPage::HomeStage);
+            return;
+
+        case ZONE_SET_TAB_TASKS:
+            settingsTab_ = SettingsTab::Tasks;
+            refreshListView();
+            break;
+        case ZONE_SET_TAB_PLAYLIST:
+            settingsTab_ = SettingsTab::Playlist;
+            refreshListView();
+            break;
+        case ZONE_SET_TAB_HISTORY:
+            settingsTab_ = SettingsTab::History;
+            refreshListView();
+            break;
+
+        // ===== 主舞台控制 =====
         case ZONE_STAGE_PREV:
             autoCarouselDemo_ = false;
             glideToScene(manager_.getActiveSceneIndex() - 1, -1);
@@ -1223,14 +1363,6 @@ void MainWindow::onLButtonDown(int x, int y) {
             autoCarouselDemo_ = false;
             manager_.getTimer().toggleStartPause();
             break;
-        case ZONE_TOP_PRIMARY_CTA:
-            if (manager_.getActiveScene().isMusicRelaxScene()) {
-                toggleCabinDoor();
-            } else {
-                autoCarouselDemo_ = false;
-                manager_.getTimer().toggleStartPause();
-            }
-            break;
         case ZONE_STAGE_FINISH_NOW:
             actionCompleteCurrentPomodoro();
             break;
@@ -1241,8 +1373,41 @@ void MainWindow::onLButtonDown(int x, int y) {
             autoCarouselDemo_ = !autoCarouselDemo_;
             autoSlideCooldown_ = 1.5f;
             break;
-        case ZONE_EXAM_COUNTDOWN:
+
+        case ZONE_STAGE_QUICK_25:
+        case ZONE_SET_DUR_25:
+            manager_.applyCustomFocusMinutes(25);
+            break;
+        case ZONE_STAGE_QUICK_50:
+        case ZONE_SET_DUR_50:
+            manager_.applyCustomFocusMinutes(50);
+            break;
+        case ZONE_STAGE_QUICK_90:
+        case ZONE_SET_DUR_90:
+            manager_.applyCustomFocusMinutes(90);
+            break;
+        case ZONE_SET_DUR_CUSTOM:
+            actionCustomDuration();
+            break;
+
+        case ZONE_HOME_EXAM_PILL:
+        case ZONE_SET_EXAM_DATE:
             actionCustomExamDate();
+            break;
+
+        case ZONE_HOME_RAIN_TOGGLE:
+        case ZONE_SET_RAIN_SWITCH:
+            if (!audio_.isRainNoisePlaying()) {
+                musicPlayer_.pause();
+                audio_.setRainNoiseEnabled(true);
+            } else {
+                audio_.setRainNoiseEnabled(false);
+            }
+            refreshListView();
+            break;
+
+        case ZONE_SET_EXPORT_CSV:
+            actionExportCsv();
             break;
 
         case ZONE_MUSIC_PREV:
@@ -1267,76 +1432,33 @@ void MainWindow::onLButtonDown(int x, int y) {
             actionImportLocalMusic();
             break;
 
-        case ZONE_TOP_AUDIO_BTN:
-            if (!audio_.isRainNoisePlaying()) {
-                musicPlayer_.pause();
-                audio_.setRainNoiseEnabled(true);
-            } else {
-                audio_.setRainNoiseEnabled(false);
-            }
-            refreshListView();
-            break;
-        case ZONE_TOP_MUSIC_PILL:
-            if (musicPlayer_.isPlaying()) {
-                musicPlayer_.pause();
-                refreshListView();
-            } else {
-                glideToScene(4, 0);
-                cabinDoorTarget_ = 1.0f;
-                audio_.setRainNoiseEnabled(false);
-                musicPlayer_.play();
-                listMode_ = RightListMode::Playlist;
-                refreshListView();
-            }
-            break;
-        case ZONE_TOP_EXPORT_BTN:
-            actionExportCsv();
-            break;
-
-        case ZONE_DUR_25:
-            manager_.applyCustomFocusMinutes(25);
-            break;
-        case ZONE_DUR_50:
-            manager_.applyCustomFocusMinutes(50);
-            break;
-        case ZONE_DUR_90:
-            manager_.applyCustomFocusMinutes(90);
-            break;
-        case ZONE_DUR_CUSTOM:
-            actionCustomDuration();
-            break;
-
         case ZONE_TAG_ALL:
             activeTagFilter_ = L"";
-            listMode_ = RightListMode::Tasks;
+            settingsTab_ = SettingsTab::Tasks;
             refreshListView();
             break;
         case ZONE_TAG_MATH:
             activeTagFilter_  = L"#考研数学";
             selectedQuickTag_ = L"#考研数学";
-            listMode_ = RightListMode::Tasks;
+            settingsTab_ = SettingsTab::Tasks;
             refreshListView();
             break;
         case ZONE_TAG_ENG:
             activeTagFilter_  = L"#考研英语";
             selectedQuickTag_ = L"#考研英语";
-            listMode_ = RightListMode::Tasks;
+            settingsTab_ = SettingsTab::Tasks;
             refreshListView();
             break;
         case ZONE_TAG_POL:
             activeTagFilter_  = L"#考研政治";
             selectedQuickTag_ = L"#考研政治";
-            listMode_ = RightListMode::Tasks;
+            settingsTab_ = SettingsTab::Tasks;
             refreshListView();
             break;
         case ZONE_TAG_PRO:
             activeTagFilter_  = L"#专业课";
             selectedQuickTag_ = L"#专业课";
-            listMode_ = RightListMode::Tasks;
-            refreshListView();
-            break;
-        case ZONE_TAG_PLAYLIST:
-            listMode_ = RightListMode::Playlist;
+            settingsTab_ = SettingsTab::Tasks;
             refreshListView();
             break;
     }
@@ -1352,15 +1474,12 @@ void MainWindow::onListViewNotify(LPNMHDR nmhdr) {
         auto* nmlv = reinterpret_cast<LPNMLISTVIEW>(nmhdr);
         if ((nmlv->uChanged & LVIF_STATE) && (nmlv->uNewState & LVIS_SELECTED)) {
             int param = static_cast<int>(nmlv->lParam);
-            if (listMode_ == RightListMode::Tasks && param > 0) {
+            if (settingsTab_ == SettingsTab::Tasks && param > 0) {
                 manager_.setSelectedTaskId(param);
                 InvalidateRect(hwnd_, nullptr, FALSE);
-            } else if (listMode_ == RightListMode::Playlist && param >= 0) {
+            } else if (settingsTab_ == SettingsTab::Playlist && param >= 0) {
                 try {
                     audio_.setRainNoiseEnabled(false);
-                    if (manager_.getActiveScene().isMusicRelaxScene()) {
-                        cabinDoorTarget_ = 1.0f;
-                    }
                     musicPlayer_.playTrackAt(param);
                     InvalidateRect(hwnd_, nullptr, FALSE);
                 } catch (const FocusException& ex) {
@@ -1370,7 +1489,7 @@ void MainWindow::onListViewNotify(LPNMHDR nmhdr) {
             }
         }
     } else if (nmhdr->code == NM_DBLCLK) {
-        if (listMode_ == RightListMode::Tasks) {
+        if (settingsTab_ == SettingsTab::Tasks) {
             actionToggleTaskDone();
         }
     }
@@ -1387,7 +1506,7 @@ void MainWindow::actionQuickAddTask() {
     try {
         manager_.quickAddTask(text, selectedQuickTag_);
         SetWindowTextW(edtQuickTask_, L"");
-        listMode_ = RightListMode::Tasks;
+        settingsTab_ = SettingsTab::Tasks;
         refreshListView();
         InvalidateRect(hwnd_, nullptr, FALSE);
     } catch (const FocusException& ex) {
@@ -1411,8 +1530,8 @@ void MainWindow::actionCompleteCurrentPomodoro() {
 }
 
 void MainWindow::actionToggleTaskDone() {
-    if (listMode_ != RightListMode::Tasks) {
-        listMode_ = RightListMode::Tasks;
+    if (settingsTab_ != SettingsTab::Tasks) {
+        settingsTab_ = SettingsTab::Tasks;
         refreshListView();
         return;
     }
@@ -1431,8 +1550,8 @@ void MainWindow::actionToggleTaskDone() {
 }
 
 void MainWindow::actionDeleteSelectedTask() {
-    if (listMode_ != RightListMode::Tasks) {
-        listMode_ = RightListMode::Tasks;
+    if (settingsTab_ != SettingsTab::Tasks) {
+        settingsTab_ = SettingsTab::Tasks;
         refreshListView();
         return;
     }
@@ -1510,7 +1629,7 @@ void MainWindow::actionImportTasks() {
     if (GetOpenFileNameW(&ofn)) {
         try {
             manager_.importTasksFromFile(StringUtils::toUtf8(buf));
-            listMode_ = RightListMode::Tasks;
+            settingsTab_ = SettingsTab::Tasks;
             refreshListView();
             InvalidateRect(hwnd_, nullptr, FALSE);
             MessageBoxW(hwnd_, L"外部考研任务文件流导入成功并已自动持久化！",
@@ -1535,11 +1654,11 @@ void MainWindow::actionImportLocalMusic() {
         try {
             int newIdx = musicPlayer_.addLocalTrack(buf);
             manager_.saveMusicPlaylist(musicPlayer_.getPlaylist());
-            glideToScene(4, 0);
-            cabinDoorTarget_ = 1.0f;
             audio_.setRainNoiseEnabled(false);
+            if (manager_.getActiveScene().isMusicRelaxScene()) {
+                cabinDoorTarget_ = 1.0f;
+            }
             musicPlayer_.playTrackAt(newIdx);
-            listMode_ = RightListMode::Playlist;
             refreshListView();
             InvalidateRect(hwnd_, nullptr, FALSE);
         } catch (const FocusException& ex) {
@@ -1578,8 +1697,7 @@ void MainWindow::demoInvalidInputException() {
     } catch (const FocusException& ex) {
         std::wstring msg = L"【实验要求 5：非法输入异常演示】\r\n\r\n" +
                            StringUtils::toWide(ex.what()) +
-                           L"\r\n错误码: " + StringUtils::toWide(ex.getErrorCode()) +
-                           L"\r\n\r\n说明：传入非法负数专注时长时主动抛出 InvalidInputException 并安全恢复！";
+                           L"\r\n错误码: " + StringUtils::toWide(ex.getErrorCode());
         MessageBoxW(hwnd_, msg.c_str(), L"非法输入异常捕获演示", MB_OK | MB_ICONWARNING);
     }
 }
@@ -1590,8 +1708,7 @@ void MainWindow::demoFileOpenException() {
     } catch (const FocusException& ex) {
         std::wstring msg = L"【实验要求 5：文件打开失败异常演示】\r\n\r\n" +
                            StringUtils::toWide(ex.what()) +
-                           L"\r\n错误码: " + StringUtils::toWide(ex.getErrorCode()) +
-                           L"\r\n\r\n说明：std::ifstream 打开不存在的路径时抛出 FileStorageException 并安全恢复！";
+                           L"\r\n错误码: " + StringUtils::toWide(ex.getErrorCode());
         MessageBoxW(hwnd_, msg.c_str(), L"文件打开失败异常捕获演示", MB_OK | MB_ICONWARNING);
     }
 }
@@ -1603,21 +1720,18 @@ void MainWindow::demoOutOfBoundsException() {
     } catch (const FocusException& ex) {
         std::wstring msg = L"【实验要求 5：越界访问异常演示】\r\n\r\n" +
                            StringUtils::toWide(ex.what()) +
-                           L"\r\n错误码: " + StringUtils::toWide(ex.getErrorCode()) +
-                           L"\r\n\r\n说明：访问 StudyRoomManager::getTaskAt(999) 触发边界守卫并安全捕获！";
+                           L"\r\n错误码: " + StringUtils::toWide(ex.getErrorCode());
         MessageBoxW(hwnd_, msg.c_str(), L"越界访问异常捕获演示", MB_OK | MB_ICONWARNING);
     }
 }
 
 void MainWindow::showAboutDialog() {
     std::wstring text =
-        L"FocusFlow Studio v2.0 · 美式多巴胺考研自习室 & 五月天音乐木屋\r\n"
+        L"FocusFlow Studio v2.1 · 全屏沉浸主舞台 + 独立 Apple 设置中心\r\n"
         L"━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\r\n"
-        L"【面向对象核心类划分（共 18 个职责清晰的类）】\r\n"
-        L"• 场景继承多态族 (6个类)：StudyScene → ExamDeskScene / RainyLibraryScene / AmberCafeScene / ForestBonsaiScene / MaydayCabinScene(3D推门木屋)\r\n"
-        L"• 任务继承多态族 (4个类)：StudyTask → ExamSubjectTask / DailyHabitTask / MockPaperTask\r\n"
-        L"• 核心引擎与多媒体 (5个类)：PomodoroTimer / StudyRoomManager / FileStorage(<fstream>) / AmbientAudio / MusicPlayer(多轨和弦+MCI本地MP3)\r\n"
-        L"• 美术渲染、异常与窗口 (8个类)：CollageArt / FocusException 及 4 个异常子类 / MainWindow / InputDialog";
+        L"• 主界面：100% 全屏沉浸式美式多巴胺舞台 + 5 枚拼贴贴纸场景坞 + 五月天小木屋 3D 推门听歌\r\n"
+        L"• 设置页：点击右上角「任务与设置 ›」（或按 Tab 键）丝滑切入独立任务、歌单与番茄参数中心，按 Esc 键一键返回\r\n"
+        L"• 架构规模：共 18 个职责清晰的 C++ 面向对象类、三套继承多态体系、<fstream> 四文件持久化";
     MessageBoxW(hwnd_, text.c_str(), L"关于系统面向对象架构", MB_OK | MB_ICONINFORMATION);
 }
 
@@ -1626,13 +1740,14 @@ void MainWindow::onCommand(int cmdId) {
         case IDC_BTN_ADD_TASK:  actionQuickAddTask(); break;
         case IDC_BTN_DONE_TASK: actionToggleTaskDone(); break;
         case IDC_BTN_DEL_TASK:  actionDeleteSelectedTask(); break;
-        case IDC_BTN_TOGGLE_VIEW:
-            if (listMode_ == RightListMode::Tasks) listMode_ = RightListMode::History;
-            else if (listMode_ == RightListMode::History) listMode_ = RightListMode::Playlist;
-            else listMode_ = RightListMode::Tasks;
-            refreshListView();
-            InvalidateRect(hwnd_, nullptr, FALSE);
+        case IDC_BTN_EXTRA_ACTION:
+            if (settingsTab_ == SettingsTab::Tasks) actionImportTasks();
+            else if (settingsTab_ == SettingsTab::Playlist) actionImportLocalMusic();
+            else actionExportCsv();
             break;
+
+        case IDM_VIEW_HOME:     navigateToPage(AppPage::HomeStage); break;
+        case IDM_VIEW_SETTINGS: navigateToPage(AppPage::SettingsHub, settingsTab_); break;
 
         case IDM_FILE_IMPORT:     actionImportTasks(); break;
         case IDM_FILE_IMPORT_MP3: actionImportLocalMusic(); break;
@@ -1656,11 +1771,13 @@ void MainWindow::onCommand(int cmdId) {
         case IDM_SCENE_2:
         case IDM_SCENE_3:
         case IDM_SCENE_4_MAYDAY:
+            navigateToPage(AppPage::HomeStage);
             autoCarouselDemo_ = false;
             glideToScene(cmdId - IDM_SCENE_0, 0);
             InvalidateRect(hwnd_, nullptr, FALSE);
             break;
         case IDM_SCENE_PUSH_DOOR:
+            navigateToPage(AppPage::HomeStage);
             toggleCabinDoor();
             InvalidateRect(hwnd_, nullptr, FALSE);
             break;
@@ -1712,7 +1829,7 @@ LRESULT CALLBACK MainWindow::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
 
         case WM_GETMINMAXINFO: {
             auto* mmi = reinterpret_cast<MINMAXINFO*>(lParam);
-            mmi->ptMinTrackSize.x = 1040;
+            mmi->ptMinTrackSize.x = 980;
             mmi->ptMinTrackSize.y = 680;
             return 0;
         }
