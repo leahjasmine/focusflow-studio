@@ -8,10 +8,12 @@ include_directories(${CMAKE_SOURCE_DIR}/include)
 
 set(SOURCES
     src/StringUtils.cpp
+    src/CollageArt.cpp
     src/StudyScenes.cpp
     src/StudyTasks.cpp
     src/PomodoroTimer.cpp
     src/AmbientAudio.cpp
+    src/MusicPlayer.cpp
     src/FileStorage.cpp
     src/StudyRoomManager.cpp
     src/InputDialog.cpp

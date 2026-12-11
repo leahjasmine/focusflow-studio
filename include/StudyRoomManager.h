@@ -69,6 +69,11 @@ public:
     void importTasksFromFile(const std::string& externalFile);
     void exportStudyCsv(const std::string& csvPath) const;
 
+    // ================= 五月天音乐小木屋歌单持久化 =================
+    const std::string& getPlaylistPath() const { return playlistPath_; }
+    void saveMusicPlaylist(const std::vector<MusicTrack>& tracks) const;
+    std::vector<MusicTrack> loadMusicPlaylist() const;
+
 private:
     void initPolymorphicScenes();
     void seedDefaultExamTasks();
@@ -77,6 +82,7 @@ private:
     std::string tasksPath_;
     std::string historyPath_;
     std::string configPath_;
+    std::string playlistPath_;
 
     std::vector<std::unique_ptr<StudyScene>> scenes_;
     std::vector<std::unique_ptr<StudyTask>> tasks_;

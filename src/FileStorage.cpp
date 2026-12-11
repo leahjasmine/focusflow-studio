@@ -182,6 +182,48 @@ UserRoomConfig FileStorage::loadConfig(const std::string& path) {
     return cfg;
 }
 
+void FileStorage::savePlaylist(const std::string& path,
+                               const std::vector<MusicTrack>& tracks) {
+    ensureParentDir(path);
+    std::ofstream fout(path.c_str(), std::ios::out | std::ios::trunc | std::ios::binary);
+    if (!fout.is_open()) return;
+
+    fout << "# FOCUSFLOW_PLAYLIST_V1\n";
+    for (const auto& tr : tracks) {
+        fout << tr.builtinPreset << "|"
+             << StringUtils::escapeField(tr.title) << "|"
+             << StringUtils::escapeField(tr.subtitle) << "|"
+             << StringUtils::escapeField(tr.filePath) << "\n";
+    }
+}
+
+std::vector<MusicTrack> FileStorage::loadPlaylist(const std::string& path) {
+    std::vector<MusicTrack> list;
+    std::ifstream fin(path.c_str(), std::ios::in | std::ios::binary);
+    if (!fin.is_open()) return list;
+
+    std::string line;
+    while (std::getline(fin, line)) {
+        std::string trimmed = StringUtils::trimUtf8(line);
+        if (trimmed.empty() || trimmed[0] == '#') continue;
+        auto cols = StringUtils::split(trimmed, '|');
+        if (cols.size() < 4) continue;
+        try {
+            MusicTrack tr;
+            tr.builtinPreset = std::stoi(cols[0]);
+            tr.title         = StringUtils::unescapeField(cols[1]);
+            tr.subtitle      = StringUtils::unescapeField(cols[2]);
+            tr.filePath      = StringUtils::unescapeField(cols[3]);
+            // 本地音频文件若已被用户移走则自动跳过无效项，防止启动报错
+            if (!tr.filePath.empty() && !fileExists(StringUtils::toUtf8(tr.filePath))) {
+                continue;
+            }
+            list.push_back(tr);
+        } catch (...) {}
+    }
+    return list;
+}
+
 static std::string csvCell(const std::wstring& s) {
     std::string u = StringUtils::toUtf8(s);
     std::string res = "\"";

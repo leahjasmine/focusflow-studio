@@ -8,17 +8,21 @@
 namespace FocusFlow {
 
 struct ScenePalette {
-    Gdiplus::Color stageOuterBg;   // 画报舞台边缘冷暖灰底色
-    Gdiplus::Color stageInnerGlow; // 舞台中心柔光聚光灯色
-    Gdiplus::Color stickerNeon;    // 标志性高饱和荧光贴纸色 (如 CashApp 荧光绿 #00D632)
-    Gdiplus::Color primaryAccent;  // 右侧主操作按钮强调色
-    Gdiplus::Color tagBlue;        // 右侧 #标签 强调色
+    Gdiplus::Color stageBaseBg;    // 舞台多巴胺主底色
+    Gdiplus::Color stageCardBg;    // 舞台中心拼贴画板底色
+    Gdiplus::Color primaryPop;     // 场景主高饱和强调色
+    Gdiplus::Color secondaryPop;   // 场景撞色副色
+    Gdiplus::Color stickerHighlight; // 贴纸亮色
+    Gdiplus::Color tagAccent;      // 右侧 #标签 强调色
 };
 
 /**
- * @brief 沉浸式自习室场景抽象基类 (StudyScene)
- * 体现继承与多态核心考点 1：
- * 每个派生场景类拥有独立的大字海报宣言、3D质感主视觉主体绘制、荧光贴纸组、环境粒子动效与专属加成系数
+ * @brief 沉浸式自习与放松场景抽象基类 (StudyScene)
+ * 体现面向对象继承与多态核心考点 1：
+ * 5 个派生子类各自多态实现：
+ * - 美式剪贴画风专属场景切换 Logo (renderCollageLogo)
+ * - 多巴胺拼贴舞台底纹与动态粒子 (renderAmbientMotion)
+ * - 舞台中央主视觉物件 / 可推门交互小木屋 (renderHeroTotem)
  */
 class StudyScene {
 public:
@@ -26,128 +30,175 @@ public:
 
     virtual int getSceneId() const = 0;
     virtual std::wstring getSceneName() const = 0;
+    virtual std::wstring getEnglishStickerWord() const = 0;
 
-    // 背景巨幅双行粗黑无衬线宣言（致敬参考视频 "FOOD. / NO FEES." 叠层排版）
     virtual std::wstring getPosterLine1() const = 0;
     virtual std::wstring getPosterLine2() const = 0;
     virtual std::wstring getBottomSlogan() const = 0;
     virtual std::wstring getCompanionQuote() const = 0;
 
-    // 多态获取当前场景视觉色板与专注能量加成倍率
     virtual ScenePalette getPalette() const = 0;
     virtual double getFocusScoreMultiplier() const = 0;
 
+    // 是否为音乐放松室（五月天小木屋返回 true，支持推门交互与音乐播放舱）
+    virtual bool isMusicRelaxScene() const { return false; }
+
     /**
-     * @brief 多态绘制场景环境粒子动效（雨丝、台灯微尘、咖啡热气、森林光斑）
+     * @brief 多态绘制美式拼贴风场景切换贴纸 Logo（白边模切贴纸 + 气泡描边字 + 迷你拼贴装饰）
+     */
+    virtual void renderCollageLogo(Gdiplus::Graphics& g,
+                                   const Gdiplus::RectF& badgeRc,
+                                   bool isActive,
+                                   bool isHovered,
+                                   float timeSec) const = 0;
+
+    /**
+     * @brief 多态绘制场景拼贴背景纹理与环境动效
      */
     virtual void renderAmbientMotion(Gdiplus::Graphics& g,
                                      const Gdiplus::RectF& stageRc,
                                      float timeSec) const = 0;
 
     /**
-     * @brief 多态绘制舞台中央（或左右窥视位）的 3D 光影主视觉物件与荧光绿贴纸标签
-     * @param centerX 物件水平中心坐标（支持水平无限轮播平滑位移！）
-     * @param centerY 物件垂直中心坐标
-     * @param scale   缩放比例（主舞台 1.0，左右边缘窥视位 0.86）
-     * @param timeSec 全局动画秒数（用于微悬浮呼吸动效）
+     * @brief 多态绘制舞台中央主视觉物件（小木屋场景同时根据 doorOpen01 渲染推门进屋过程）
+     * @param doorOpen01 0.0f=门外木屋外观, 0~1=木门透视推开中, 1.0f=进入屋内音乐放松空间
+     * @param musicPlaying 当前音乐是否正在播放（驱动黑胶旋转与 MojoFamily 律动）
      */
     virtual void renderHeroTotem(Gdiplus::Graphics& g,
                                  float centerX,
                                  float centerY,
                                  float scale,
-                                 float timeSec) const = 0;
-
-protected:
-    // 绘制参考视频标志性的荧光绿倾斜价格签贴纸 (Acid-Green Mini Price-Tag Sticker)
-    static void drawNeonSticker(Gdiplus::Graphics& g,
-                                float cx,
-                                float cy,
-                                float angleDeg,
-                                const wchar_t* label,
-                                const Gdiplus::Color& bgCol);
-
-    // 绘制舞台地面柔和接触椭圆阴影 (Realistic Studio Floor Contact Shadow)
-    static void drawFloorShadow(Gdiplus::Graphics& g,
-                                float cx,
-                                float floorY,
-                                float rx,
-                                float ry);
+                                 float timeSec,
+                                 float doorOpen01 = 0.0f,
+                                 bool musicPlaying = false) const = 0;
 };
 
 /**
- * @brief 派生场景 1：深夜考研自习室 (ExamDeskScene)
- * 主视觉：琥珀黄铜复古护眼台灯 + 叠放考研真题厚书 + 荧光绿上岸知识点贴纸
+ * @brief 派生场景 1：美式软木板深夜考研室 (ExamDeskScene)
+ * 致敬参考图1 Beri's PORTFOLIO 软木留言板 + 图钉 + 亮黄/克莱因蓝贴纸 + 护眼台灯真题书
  */
 class ExamDeskScene : public StudyScene {
 public:
     int getSceneId() const override { return 0; }
-    std::wstring getSceneName() const override { return L"深夜考研自习室"; }
-    std::wstring getPosterLine1() const override { return L"STUDY."; }
-    std::wstring getPosterLine2() const override { return L"NO LIMITS."; }
-    std::wstring getBottomSlogan() const override { return L"NO DISTRACTIONS. EVER."; }
-    std::wstring getCompanionQuote() const override { return L"星光不问赶路人，每一页真题都在靠近录取通知书。"; }
+    std::wstring getSceneName() const override { return L"深夜考研室"; }
+    std::wstring getEnglishStickerWord() const override { return L"EXAM '26"; }
+    std::wstring getPosterLine1() const override { return L"STUDY"; }
+    std::wstring getPosterLine2() const override { return L"HARD!"; }
+    std::wstring getBottomSlogan() const override { return L"BACK TO DREAM · 一战成硕"; }
+    std::wstring getCompanionQuote() const override { return L"软木板上钉满目标贴纸，每一页真题都在发光。"; }
     ScenePalette getPalette() const override;
     double getFocusScoreMultiplier() const override { return 1.25; }
 
+    void renderCollageLogo(Gdiplus::Graphics& g, const Gdiplus::RectF& badgeRc,
+                           bool isActive, bool isHovered, float timeSec) const override;
     void renderAmbientMotion(Gdiplus::Graphics& g, const Gdiplus::RectF& stageRc, float timeSec) const override;
-    void renderHeroTotem(Gdiplus::Graphics& g, float centerX, float centerY, float scale, float timeSec) const override;
+    void renderHeroTotem(Gdiplus::Graphics& g, float centerX, float centerY, float scale,
+                         float timeSec, float doorOpen01 = 0.0f, bool musicPlaying = false) const override;
 };
 
 /**
- * @brief 派生场景 2：雨夜静音图书馆 (RainyLibraryScene)
- * 主视觉：高透琥珀玻璃沙漏与头戴降噪耳机 + 荧光绿静音心流贴纸 + 动态斜落雨丝
+ * @brief 派生场景 2：波普雨夜图书馆 (RainyLibraryScene)
+ * 致敬参考图2 克莱因电光蓝 + 亮红/明黄爆炸星 + 手账网格纸 + 琥珀计时沙漏
  */
 class RainyLibraryScene : public StudyScene {
 public:
     int getSceneId() const override { return 1; }
-    std::wstring getSceneName() const override { return L"雨夜静音图书馆"; }
-    std::wstring getPosterLine1() const override { return L"FOCUS."; }
-    std::wstring getPosterLine2() const override { return L"NO NOISE."; }
-    std::wstring getBottomSlogan() const override { return L"PURE DEEP WORK. ALWAYS."; }
-    std::wstring getCompanionQuote() const override { return L"窗外雨声淅沥，馆内笔尖沙沙，此刻心流只属于你。"; }
+    std::wstring getSceneName() const override { return L"雨夜图书馆"; }
+    std::wstring getEnglishStickerWord() const override { return L"QUIET!"; }
+    std::wstring getPosterLine1() const override { return L"PURE"; }
+    std::wstring getPosterLine2() const override { return L"FOCUS"; }
+    std::wstring getBottomSlogan() const override { return L"DEEP FLOW · 窗外雨声心流"; }
+    std::wstring getCompanionQuote() const override { return L"雨点敲打玻璃窗，思路比任何时候都清晰。"; }
     ScenePalette getPalette() const override;
     double getFocusScoreMultiplier() const override { return 1.20; }
 
+    void renderCollageLogo(Gdiplus::Graphics& g, const Gdiplus::RectF& badgeRc,
+                           bool isActive, bool isHovered, float timeSec) const override;
     void renderAmbientMotion(Gdiplus::Graphics& g, const Gdiplus::RectF& stageRc, float timeSec) const override;
-    void renderHeroTotem(Gdiplus::Graphics& g, float centerX, float centerY, float scale, float timeSec) const override;
+    void renderHeroTotem(Gdiplus::Graphics& g, float centerX, float centerY, float scale,
+                         float timeSec, float doorOpen01 = 0.0f, bool musicPlaying = false) const override;
 };
 
 /**
- * @brief 派生场景 3：街角早咖自习舱 (AmberCafeScene)
- * 主视觉：高光金琥珀冷萃玻璃壶（致敬参考视频高光黄色瓶身质感）+ 荧光绿清醒贴纸 + 袅袅蒸汽
+ * @brief 派生场景 3：多巴胺野餐早咖舱 (AmberCafeScene)
+ * 致敬参考图3 绿黄复古野餐格纹 BREAKFAST + 撕纸冰美式冷萃壶 + 活力橙粉贴纸
  */
 class AmberCafeScene : public StudyScene {
 public:
     int getSceneId() const override { return 2; }
-    std::wstring getSceneName() const override { return L"街角早咖自习舱"; }
-    std::wstring getPosterLine1() const override { return L"AWAKE."; }
-    std::wstring getPosterLine2() const override { return L"NO SLUMP."; }
-    std::wstring getBottomSlogan() const override { return L"ZERO PROCRASTINATION. EVER."; }
-    std::wstring getCompanionQuote() const override { return L"一杯冰美式唤醒清晨脑力，攻克最难的数学压轴题。"; }
+    std::wstring getSceneName() const override { return L"早咖自习舱"; }
+    std::wstring getEnglishStickerWord() const override { return L"BREW!"; }
+    std::wstring getPosterLine1() const override { return L"FRESH"; }
+    std::wstring getPosterLine2() const override { return L"MIND!"; }
+    std::wstring getBottomSlogan() const override { return L"MORNING BOOST · 早八满电"; }
+    std::wstring getCompanionQuote() const override { return L"多巴胺早咖唤醒大脑，英语阅读一篇全对。"; }
     ScenePalette getPalette() const override;
     double getFocusScoreMultiplier() const override { return 1.15; }
 
+    void renderCollageLogo(Gdiplus::Graphics& g, const Gdiplus::RectF& badgeRc,
+                           bool isActive, bool isHovered, float timeSec) const override;
     void renderAmbientMotion(Gdiplus::Graphics& g, const Gdiplus::RectF& stageRc, float timeSec) const override;
-    void renderHeroTotem(Gdiplus::Graphics& g, float centerX, float centerY, float scale, float timeSec) const override;
+    void renderHeroTotem(Gdiplus::Graphics& g, float centerX, float centerY, float scale,
+                         float timeSec, float doorOpen01 = 0.0f, bool musicPlaying = false) const override;
 };
 
 /**
- * @brief 派生场景 4：森林氧吧木屋 (ForestBonsaiScene)
- * 主视觉：圆润暖陶盆琴叶榕绿植与计时器 + 荧光绿连胜贴纸 + 浮动森系微光
+ * @brief 派生场景 4：美式校园储物柜绿植室 (ForestBonsaiScene)
+ * 致敬参考图3 复古墨绿铁皮柜 2025 + 粉色长尾夹 + 拍立得照片拼贴 + 治愈盆栽
  */
 class ForestBonsaiScene : public StudyScene {
 public:
     int getSceneId() const override { return 3; }
-    std::wstring getSceneName() const override { return L"清晨森林木屋"; }
-    std::wstring getPosterLine1() const override { return L"CALM."; }
-    std::wstring getPosterLine2() const override { return L"NO DOUBT."; }
-    std::wstring getBottomSlogan() const override { return L"STEADY PROGRESS. EVERY DAY."; }
-    std::wstring getCompanionQuote() const override { return L"不急不躁，按自己的节奏把单词和专业课背得滚瓜烂熟。"; }
+    std::wstring getSceneName() const override { return L"绿植储物柜"; }
+    std::wstring getEnglishStickerWord() const override { return L"GROVE"; }
+    std::wstring getPosterLine1() const override { return L"KEEP"; }
+    std::wstring getPosterLine2() const override { return L"GROWING"; }
+    std::wstring getBottomSlogan() const override { return L"STEADY STREAK · 稳步上岸"; }
+    std::wstring getCompanionQuote() const override { return L"把每一天的小进步贴进储物柜，静待花开。"; }
     ScenePalette getPalette() const override;
-    double getFocusScoreMultiplier() const override { return 1.10; }
+    double getFocusScoreMultiplier() const override { return 1.15; }
 
+    void renderCollageLogo(Gdiplus::Graphics& g, const Gdiplus::RectF& badgeRc,
+                           bool isActive, bool isHovered, float timeSec) const override;
     void renderAmbientMotion(Gdiplus::Graphics& g, const Gdiplus::RectF& stageRc, float timeSec) const override;
-    void renderHeroTotem(Gdiplus::Graphics& g, float centerX, float centerY, float scale, float timeSec) const override;
+    void renderHeroTotem(Gdiplus::Graphics& g, float centerX, float centerY, float scale,
+                         float timeSec, float doorOpen01 = 0.0f, bool musicPlaying = false) const override;
+};
+
+/**
+ * @brief 派生场景 5：五月天 · MojoFamily 音乐小木屋 (MaydayCabinScene)
+ * 专属交互：门外为挂着串灯与 "MAYDAY 5525" 拼贴木牌的森林暖木屋，点击木门可 3D 推门而入；
+ * 屋内有黑胶唱机、蓝色荧光海灯棒、MojoFamily 萌系圆润伙伴与《倔强》《知足》《干杯》拼贴海报墙，
+ * 支持边听音乐边放松充电！
+ */
+class MaydayCabinScene : public StudyScene {
+public:
+    int getSceneId() const override { return 4; }
+    std::wstring getSceneName() const override { return L"五月天音乐屋"; }
+    std::wstring getEnglishStickerWord() const override { return L"MAYDAY 5"; }
+    std::wstring getPosterLine1() const override { return L"MOJO"; }
+    std::wstring getPosterLine2() const override { return L"CABIN 5"; }
+    std::wstring getBottomSlogan() const override { return L"MAYDAY 5525 · 推开木门听首歌充充电"; }
+    std::wstring getCompanionQuote() const override { return L"累了就推开小木屋的门，和 MojoFamily 一起听首五月天吧！"; }
+    ScenePalette getPalette() const override;
+    double getFocusScoreMultiplier() const override { return 1.30; }
+    bool isMusicRelaxScene() const override { return true; }
+
+    void renderCollageLogo(Gdiplus::Graphics& g, const Gdiplus::RectF& badgeRc,
+                           bool isActive, bool isHovered, float timeSec) const override;
+    void renderAmbientMotion(Gdiplus::Graphics& g, const Gdiplus::RectF& stageRc, float timeSec) const override;
+    void renderHeroTotem(Gdiplus::Graphics& g, float centerX, float centerY, float scale,
+                         float timeSec, float doorOpen01 = 0.0f, bool musicPlaying = false) const override;
+
+private:
+    static void drawMojoBuddy(Gdiplus::Graphics& g,
+                              float cx,
+                              float cy,
+                              float s,
+                              const Gdiplus::Color& bodyCol,
+                              const Gdiplus::Color& cheekCol,
+                              int buddyKind,
+                              float bounce);
 };
 
 } // namespace FocusFlow

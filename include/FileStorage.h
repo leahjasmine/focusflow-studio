@@ -1,6 +1,7 @@
 #ifndef FOCUSFLOW_FILE_STORAGE_H
 #define FOCUSFLOW_FILE_STORAGE_H
 
+#include "MusicPlayer.h"
 #include "StudyTasks.h"
 #include <memory>
 #include <string>
@@ -31,7 +32,8 @@ struct UserRoomConfig {
  * 1. 多态学习任务列表的保存与工厂恢复 (tasks.dat)
  * 2. 专注历史打卡记录的读写 (history.dat)
  * 3. 用户自习室场景与考研目标日配置的读写 (config.dat)
- * 4. 考研专注打卡统计周报导出 (.csv，UTF-8 BOM 兼容 Excel)
+ * 4. 五月天音乐小木屋自定义歌单的持久化读写 (playlist.dat)
+ * 5. 考研专注打卡统计周报导出 (.csv，UTF-8 BOM 兼容 Excel)
  */
 class FileStorage {
 public:
@@ -45,6 +47,10 @@ public:
 
     static void saveConfig(const std::string& path, const UserRoomConfig& cfg);
     static UserRoomConfig loadConfig(const std::string& path);
+
+    static void savePlaylist(const std::string& path,
+                             const std::vector<MusicTrack>& tracks);
+    static std::vector<MusicTrack> loadPlaylist(const std::string& path);
 
     static void exportReportCsv(const std::string& csvPath,
                                 const std::vector<std::unique_ptr<StudyTask>>& tasks,

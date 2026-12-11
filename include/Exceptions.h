@@ -28,7 +28,7 @@ private:
 };
 
 /**
- * @brief 非法输入异常（如空任务名、倒计时分钟数 <=0 或 >240、非数字输入、非法考研日期格式）
+ * @brief 非法输入异常（如空任务名、倒计时分钟数 <=0 或 >240、非数字输入、非法考研日期格式、不支持的音频格式）
  */
 class InvalidInputException : public FocusException {
 public:
@@ -39,7 +39,7 @@ public:
 };
 
 /**
- * @brief 文件流读写异常（如存档文件打开失败、损坏字段列数不匹配、CSV 文件被占用）
+ * @brief 文件流读写异常（如存档文件打开失败、损坏字段列数不匹配、CSV 文件被占用、歌曲文件不存在）
  */
 class FileStorageException : public FocusException {
 public:
@@ -50,7 +50,7 @@ public:
 };
 
 /**
- * @brief 越界访问异常（如访问不存在的任务下标、空队列越界索引）
+ * @brief 越界访问异常（如访问不存在的任务下标、空歌单越界索引）
  */
 class OutOfBoundsException : public FocusException {
 public:
@@ -58,6 +58,17 @@ public:
         : FocusException("越界访问异常", detail) {}
 
     std::string getErrorCode() const noexcept override { return "ERR_OUT_OF_BOUNDS"; }
+};
+
+/**
+ * @brief 音乐播放异常（MCI 多媒体设备打开失败、解码器不支持、播放命令执行失败）
+ */
+class MediaPlaybackException : public FocusException {
+public:
+    explicit MediaPlaybackException(const std::string& detail)
+        : FocusException("音乐播放异常", detail) {}
+
+    std::string getErrorCode() const noexcept override { return "ERR_MEDIA_PLAYBACK"; }
 };
 
 } // namespace FocusFlow

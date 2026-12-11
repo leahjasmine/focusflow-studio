@@ -70,10 +70,12 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="include\AmbientAudio.h" />
+    <ClInclude Include="include\CollageArt.h" />
     <ClInclude Include="include\Exceptions.h" />
     <ClInclude Include="include\FileStorage.h" />
     <ClInclude Include="include\InputDialog.h" />
     <ClInclude Include="include\MainWindow.h" />
+    <ClInclude Include="include\MusicPlayer.h" />
     <ClInclude Include="include\PomodoroTimer.h" />
     <ClInclude Include="include\StringUtils.h" />
     <ClInclude Include="include\StudyRoomManager.h" />
@@ -82,9 +84,11 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\AmbientAudio.cpp" />
+    <ClCompile Include="src\CollageArt.cpp" />
     <ClCompile Include="src\FileStorage.cpp" />
     <ClCompile Include="src\InputDialog.cpp" />
     <ClCompile Include="src\MainWindow.cpp" />
+    <ClCompile Include="src\MusicPlayer.cpp" />
     <ClCompile Include="src\PomodoroTimer.cpp" />
     <ClCompile Include="src\StringUtils.cpp" />
     <ClCompile Include="src\StudyRoomManager.cpp" />

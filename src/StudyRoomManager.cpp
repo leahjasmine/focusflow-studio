@@ -9,6 +9,7 @@ StudyRoomManager::StudyRoomManager(const std::string& dataDir)
     : tasksPath_(dataDir + "\\tasks.dat"),
       historyPath_(dataDir + "\\history.dat"),
       configPath_(dataDir + "\\config.dat"),
+      playlistPath_(dataDir + "\\playlist.dat"),
       timer_(25),
       selectedTaskId_(-1) {}
 
@@ -18,6 +19,7 @@ void StudyRoomManager::initPolymorphicScenes() {
     scenes_.push_back(std::make_unique<RainyLibraryScene>());
     scenes_.push_back(std::make_unique<AmberCafeScene>());
     scenes_.push_back(std::make_unique<ForestBonsaiScene>());
+    scenes_.push_back(std::make_unique<MaydayCabinScene>());
 }
 
 void StudyRoomManager::initialize() {
@@ -293,6 +295,17 @@ void StudyRoomManager::importTasksFromFile(const std::string& externalFile) {
 
 void StudyRoomManager::exportStudyCsv(const std::string& csvPath) const {
     FileStorage::exportReportCsv(csvPath, tasks_, history_);
+}
+
+void StudyRoomManager::saveMusicPlaylist(const std::vector<MusicTrack>& tracks) const {
+    FileStorage::savePlaylist(playlistPath_, tracks);
+}
+
+std::vector<MusicTrack> StudyRoomManager::loadMusicPlaylist() const {
+    if (FileStorage::fileExists(playlistPath_)) {
+        return FileStorage::loadPlaylist(playlistPath_);
+    }
+    return {};
 }
 
 void StudyRoomManager::seedDefaultExamTasks() {
