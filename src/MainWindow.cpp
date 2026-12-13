@@ -1,5 +1,4 @@
 #include "../include/MainWindow.h"
-#include "../include/AssetCache.h"
 #include "../include/CollageArt.h"
 #include "../include/Exceptions.h"
 #include "../include/InputDialog.h"
@@ -237,47 +236,44 @@ void MainWindow::rebuildStageBackdropCache(int w, int h) {
     const StudyScene& sc = manager_.getActiveScene();
     ScenePalette pal = sc.getPalette();
 
-    // 外围桌面衬底 + 杂志内页棉纸
-    Gdiplus::SolidBrush deskBr(ZineDeskBg());
-    g.FillRectangle(&deskBr, 0, 0, w, h);
+    // 1. Apple 空间银白底色 + 圆角 Bento 舞台大卡柔和弥散投影
+    Gdiplus::SolidBrush appleCanvas(Dopamine::AppleBg());
+    g.FillRectangle(&appleCanvas, 0, 0, w, h);
 
-    Gdiplus::RectF pageRc(14.0f, 12.0f, static_cast<float>((std::max)(200, w - 28)),
-                          static_cast<float>((std::max)(200, h - 24)));
-    Gdiplus::SolidBrush inkBr(ZineInk());
-    g.FillRectangle(&inkBr, pageRc.X + 4.0f, pageRc.Y + 4.0f, pageRc.Width, pageRc.Height);
+    Gdiplus::RectF cardRc(14.0f, 12.0f,
+                          static_cast<float>((std::max)(400, w - 28)),
+                          static_cast<float>((std::max)(300, h - 24)));
+    CollageArt::softShadow(g, cardRc, 28.0f, 16.0f, 56);
 
-    Gdiplus::SolidBrush sheetBr(pal.stageBaseBg);
-    g.FillRectangle(&sheetBr, pageRc);
+    Gdiplus::GraphicsState clipSt = g.Save();
+    Gdiplus::GraphicsPath cardClip;
+    CollageArt::addRoundRect(cardClip, cardRc, 28.0f);
+    g.SetClip(&cardClip, Gdiplus::CombineModeIntersect);
 
-    // 轻量版画手账方格细纹（仅在此缓存构建时画一次，拖动和轮播时零 CPU 消耗！）
-    Gdiplus::Pen faintGrid(Gdiplus::Color(22, 40, 38, 34), 1.0f);
-    for (float gx = pageRc.X + 36.0f; gx < pageRc.GetRight(); gx += 36.0f) {
-        g.DrawLine(&faintGrid, gx, pageRc.Y + 64.0f, gx, pageRc.GetBottom());
-    }
-    for (float gy = pageRc.Y + 64.0f; gy < pageRc.GetBottom(); gy += 36.0f) {
-        g.DrawLine(&faintGrid, pageRc.X, gy, pageRc.GetRight(), gy);
-    }
+    // 2. 全屏多巴胺色彩舞台渐变底
+    Gdiplus::LinearGradientBrush bgGrad(
+        Gdiplus::PointF(cardRc.X, cardRc.Y),
+        Gdiplus::PointF(cardRc.X, cardRc.GetBottom()),
+        CollageArt::lerp(pal.stageBaseBg, Gdiplus::Color(255, 255, 255, 255), 0.12f),
+        CollageArt::darker(pal.stageBaseBg, 0.86f));
+    g.FillRectangle(&bgGrad, cardRc);
 
-    // 杂志顶栏分割墨线与外框墨线
-    Gdiplus::Pen rulePen(ZineInk(), 2.0f);
-    g.DrawRectangle(&rulePen, pageRc.X, pageRc.Y, pageRc.Width, pageRc.Height);
-    g.DrawLine(&rulePen, pageRc.X, pageRc.Y + 62.0f, pageRc.GetRight(), pageRc.Y + 62.0f);
+    // 3. 一次性烘焙多态场景环境底纹与装饰（消除每帧绘制上千个半调网点导致的卡顿）
+    sc.renderAmbientMotion(g, cardRc, 0.0f);
 
-    // 杂志刊头大字（经典衬线斜体 + 场景副标，一次性烘焙入底图）
-    Gdiplus::Font serifTitle(L"Georgia", 30.0f, Gdiplus::FontStyleBoldItalic, Gdiplus::UnitPixel);
-    Gdiplus::Font subSans(CollageArt::cjkFamily(), 12.0f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    Gdiplus::StringFormat centerFmt;
-    centerFmt.SetAlignment(Gdiplus::StringAlignmentCenter);
-    centerFmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
+    // 4. 一次性烘焙宽银幕美式气泡贴纸大标题
+    CollageArt::bubbleText(g, sc.getPosterLine1(), CollageArt::bubbleFamily(),
+                           Gdiplus::FontStyleBold, 52.0f,
+                           Gdiplus::PointF(cardRc.X + cardRc.Width * 0.5f, cardRc.Y + 90.0f), -2.2f,
+                           pal.secondaryPop, Gdiplus::Color(255, 255, 255, 255), 7.5f,
+                           Dopamine::Ink(210), Gdiplus::PointF(4.0f, 5.0f), cardRc.Width - 160.0f);
+    CollageArt::bubbleText(g, sc.getPosterLine2(), CollageArt::bubbleFamily(),
+                           Gdiplus::FontStyleBold, 48.0f,
+                           Gdiplus::PointF(cardRc.X + cardRc.Width * 0.5f, cardRc.Y + 144.0f), 1.8f,
+                           Gdiplus::Color(255, 255, 255, 255), Dopamine::Ink(), 6.5f,
+                           pal.primaryPop, Gdiplus::PointF(4.0f, 5.0f), cardRc.Width - 160.0f);
 
-    std::wstring masthead = sc.getPosterLine1() + L" · " + sc.getPosterLine2();
-    g.DrawString(masthead.c_str(), -1, &serifTitle,
-                 Gdiplus::RectF(pageRc.X, pageRc.Y + 72.0f, pageRc.Width, 40.0f), &centerFmt, &inkBr);
-
-    Gdiplus::SolidBrush accentBr(pal.primaryPop);
-    std::wstring quoteLine = L"— " + sc.getSceneName() + L"  |  " + sc.getCompanionQuote() + L" —";
-    g.DrawString(quoteLine.c_str(), -1, &subSans,
-                 Gdiplus::RectF(pageRc.X, pageRc.Y + 112.0f, pageRc.Width, 22.0f), &centerFmt, &accentBr);
+    g.Restore(clipSt);
 }
 
 void MainWindow::startAnimTimer() {
@@ -289,9 +285,13 @@ void MainWindow::startAnimTimer() {
 
 void MainWindow::stopAnimTimerIfSettled() {
     float targetPage = (currentPage_ == AppPage::SettingsHub) ? 1.0f : 0.0f;
+    bool cabinAnimating = (currentPage_ == AppPage::HomeStage) &&
+                          manager_.getActiveScene().isMusicRelaxScene() &&
+                          (cabinDoorCurrent_ > 0.05f || musicPlayer_.isPlaying());
     bool moving = (std::fabs(carouselTargetPos_ - carouselCurrentPos_) > 0.001f) ||
                   (std::fabs(cabinDoorTarget_ - cabinDoorCurrent_) > 0.002f) ||
                   (std::fabs(targetPage - pageTransition_) > 0.002f) ||
+                  cabinAnimating ||
                   (currentPage_ == AppPage::HomeStage && autoCarouselDemo_ && !manager_.getTimer().isRunning());
     if (!moving && animTimerActive_ && hwnd_) {
         KillTimer(hwnd_, kTimerAnim60Fps);
@@ -312,16 +312,16 @@ HMENU MainWindow::buildMenuBar() {
     AppendMenuW(bar, MF_POPUP, reinterpret_cast<UINT_PTR>(hFile), L"文件(&F)");
 
     HMENU hView = CreatePopupMenu();
-    AppendMenuW(hView, MF_STRING, IDM_VIEW_HOME,     L"返回全屏画报主界面(&H)\tEsc");
+    AppendMenuW(hView, MF_STRING, IDM_VIEW_HOME,     L"返回全屏沉浸主界面(&H)\tEsc");
     AppendMenuW(hView, MF_STRING, IDM_VIEW_SETTINGS, L"打开 Ins 手账与设置页(&S)\tTab");
     AppendMenuW(bar, MF_POPUP, reinterpret_cast<UINT_PTR>(hView), L"页面切换(&V)");
 
     HMENU hScene = CreatePopupMenu();
-    AppendMenuW(hScene, MF_STRING, IDM_SCENE_0,          L"1. 深夜书桌 (STUDY 涂鸦)");
-    AppendMenuW(hScene, MF_STRING, IDM_SCENE_1,          L"2. 雨夜窗台 (RAINY 随身听涂鸦)");
-    AppendMenuW(hScene, MF_STRING, IDM_SCENE_2,          L"3. 早咖手账 (CAFE 野餐格纹涂鸦)");
-    AppendMenuW(hScene, MF_STRING, IDM_SCENE_3,          L"4. 苹果草坪 (GROVE 红苹果钟涂鸦)");
-    AppendMenuW(hScene, MF_STRING, IDM_SCENE_4_MAYDAY,   L"5. 五月天音乐屋 (5525 五球与卜卜木屋)");
+    AppendMenuW(hScene, MF_STRING, IDM_SCENE_0,          L"1. 深夜考研室 (美式软木板拼贴)");
+    AppendMenuW(hScene, MF_STRING, IDM_SCENE_1,          L"2. 雨夜图书馆 (克莱因蓝波普手账)");
+    AppendMenuW(hScene, MF_STRING, IDM_SCENE_2,          L"3. 早咖自习舱 (野餐格纹冷萃咖啡)");
+    AppendMenuW(hScene, MF_STRING, IDM_SCENE_3,          L"4. 绿植储物柜 (校园铁皮柜拍立得)");
+    AppendMenuW(hScene, MF_STRING, IDM_SCENE_4_MAYDAY,   L"5. 五月天音乐屋 (MojoFamily 3D小木屋)");
     AppendMenuW(hScene, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(hScene, MF_STRING, IDM_SCENE_PUSH_DOOR,  L"推开/掩上 五月天小木屋木门(&D)");
     AppendMenuW(hScene, MF_STRING, IDM_SCENE_AUTO_GLIDE, L"开启/锁定 舞台自动巡航轮播(&G)");
@@ -373,7 +373,7 @@ bool MainWindow::create(HINSTANCE hInstance, int nCmdShow) {
 
     hwnd_ = CreateWindowExW(
         0, clsName,
-        L"FocusFlow Zine · 考研手账自习室 & 五月天 5525 音乐木屋",
+        L"FocusFlow Studio · 美式多巴胺考研自习室 & 五月天 MojoFamily 音乐木屋",
         WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
         winX, winY, winW, winH,
         nullptr, buildMenuBar(), hInstance, this);
@@ -713,6 +713,10 @@ void MainWindow::onPaint(HDC hdc) {
         hitZones_.clear();
 
         float t = CollageArt::clamp01(pageTransition_);
+        if (t > 0.002f && t < 0.998f) {
+            Gdiplus::SolidBrush appleCanvas(Dopamine::AppleBg());
+            g.FillRectangle(&appleCanvas, 0, 0, w, h);
+        }
         if (t < 0.998f) {
             drawFullImmersiveHome(g, w, h, -t * w * 0.30f);
         }
@@ -725,12 +729,12 @@ void MainWindow::onPaint(HDC hdc) {
 }
 
 // ============================================================================
-// 页面一：全屏复古杂志插画主界面 (HomeStage) —— 极速位图直贴 + 真实手绘涂鸦 Logo
+// 页面一：100% 全屏纯净沉浸主界面 (HomeStage) —— 恢复 v2.1 美式拼贴 + 缓存极速渲染
 // ============================================================================
 void MainWindow::drawFullImmersiveHome(Gdiplus::Graphics& g, int w, int h, float slideOffsetX) {
     rebuildStageBackdropCache(w, h);
 
-    // 1. 0.2ms 极速贴上预烘焙的整页杂志静态底图（含棉纸、方格纹、外墨框与衬线大刊头！）
+    // 1. 0.2ms 极速贴上预烘焙的整页静态舞台底图（含 #F5F5F7 底色、柔和阴影、渐变背景、环境纹理与气泡大标题）
     if (stageBackdropCache_) {
         Gdiplus::InterpolationMode oldMode = g.GetInterpolationMode();
         g.SetInterpolationMode(Gdiplus::InterpolationModeNearestNeighbor);
@@ -738,65 +742,97 @@ void MainWindow::drawFullImmersiveHome(Gdiplus::Graphics& g, int w, int h, float
         g.SetInterpolationMode(oldMode);
     }
 
-    Gdiplus::RectF pageRc(14.0f + slideOffsetX, 12.0f,
-                          static_cast<float>((std::max)(300, w - 28)),
-                          static_cast<float>((std::max)(260, h - 24)));
+    Gdiplus::RectF cardRc(14.0f + slideOffsetX, 12.0f,
+                          static_cast<float>((std::max)(400, w - 28)),
+                          static_cast<float>((std::max)(300, h - 24)));
 
     Gdiplus::GraphicsState clipSt = g.Save();
-    g.SetClip(Gdiplus::RectF(pageRc.X + 2.0f, pageRc.Y + 2.0f, pageRc.Width - 4.0f, pageRc.Height - 4.0f),
-              Gdiplus::CombineModeIntersect);
+    Gdiplus::GraphicsPath cardClip;
+    CollageArt::addRoundRect(cardClip, cardRc, 28.0f);
+    g.SetClip(&cardClip, Gdiplus::CombineModeIntersect);
 
     const StudyScene& activeScene = manager_.getActiveScene();
     ScenePalette pal = activeScene.getPalette();
 
-    // ==================== 2. 杂志刊头工具栏（版画印章风格，零塑料圆泡） ====================
-    float topY = pageRc.Y + 13.0f;
+    Gdiplus::StringFormat centerFmt;
+    centerFmt.SetAlignment(Gdiplus::StringAlignmentCenter);
+    centerFmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
+    Gdiplus::Font bold12(CollageArt::cjkFamily(), 12.0f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    Gdiplus::Font bold11(CollageArt::cjkFamily(), 11.5f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    Gdiplus::SolidBrush inkBr(Dopamine::Ink());
+    Gdiplus::SolidBrush whiteBr(Gdiplus::Color(255, 255, 255, 255));
 
-    // 左上：番茄勋章 + 雨声印章
-    std::wstring tomTxt = L"🍅 " + std::to_wstring(manager_.getConfig().totalPomodoroCount) + L" POMO";
-    drawInkStampButton(g, Gdiplus::RectF(pageRc.X + 20.0f, topY, 102.0f, 34.0f),
-                       tomTxt, ZinePaper(), ZineInk(), 11.5f, 2.0f);
+    // ==================== 2. 顶部苹果悬浮灵动顶栏 ====================
+    Gdiplus::RectF leftStatPill(cardRc.X + 22.0f, cardRc.Y + 18.0f, 112.0f, 36.0f);
+    Gdiplus::SolidBrush glassPill(Gdiplus::Color(225, 255, 255, 255));
+    CollageArt::fillRound(g, glassPill, leftStatPill, 18.0f);
+    CollageArt::icon(g, CollageArt::Icon::Tomato,
+                     Gdiplus::RectF(leftStatPill.X + 12.0f, leftStatPill.Y + 8.0f, 20.0f, 20.0f),
+                     Dopamine::Tomato(), 2.0f);
+    std::wstring tomCount = std::to_wstring(manager_.getConfig().totalPomodoroCount) + L" 番茄";
+    g.DrawString(tomCount.c_str(), -1, &bold12,
+                 Gdiplus::RectF(leftStatPill.X + 30.0f, leftStatPill.Y, leftStatPill.Width - 36.0f, leftStatPill.Height),
+                 &centerFmt, &inkBr);
 
     bool rainOn = audio_.isRainNoisePlaying();
-    Gdiplus::RectF rainBtn(pageRc.X + 132.0f, topY, 108.0f, 34.0f);
-    if (currentPage_ == AppPage::HomeStage) hitZones_.push_back({ZONE_HOME_RAIN_TOGGLE, rainBtn});
-    drawInkStampButton(g, rainBtn, rainOn ? L"雨声 · ON" : L"雨声 · OFF",
-                       rainOn ? ZineMint() : ZinePaper(), ZineInk(), 11.5f, 2.0f);
+    Gdiplus::RectF rainPill(leftStatPill.GetRight() + 10.0f, cardRc.Y + 18.0f, 106.0f, 36.0f);
+    if (currentPage_ == AppPage::HomeStage) hitZones_.push_back({ZONE_HOME_RAIN_TOGGLE, rainPill});
+    Gdiplus::SolidBrush rainBg(rainOn ? Dopamine::Lime() : Gdiplus::Color(220, 255, 255, 255));
+    CollageArt::fillRound(g, rainBg, rainPill, 18.0f);
+    CollageArt::icon(g, rainOn ? CollageArt::Icon::Speaker : CollageArt::Icon::SpeakerMute,
+                     Gdiplus::RectF(rainPill.X + 12.0f, rainPill.Y + 9.0f, 18.0f, 18.0f), Dopamine::Ink(), 2.0f);
+    g.DrawString(rainOn ? L"雨声开启" : L"雨声静音", -1, &bold11,
+                 Gdiplus::RectF(rainPill.X + 28.0f, rainPill.Y, rainPill.Width - 32.0f, rainPill.Height),
+                 &centerFmt, &inkBr);
 
-    // 居中：期刊号与考研冲刺天数牌
+    // 正上方居中：考研冲刺倒计时胶囊
     int daysLeft = manager_.getDaysUntilExam();
-    std::wstring issueStr = L"ISSUE NO.26  ·  距考研 (" + manager_.getConfig().examDate +
-                            L") 剩 " + std::to_wstring(daysLeft) + L" 天";
-    Gdiplus::RectF examStamp(pageRc.X + pageRc.Width * 0.5f - 148.0f, topY, 296.0f, 34.0f);
-    if (currentPage_ == AppPage::HomeStage) hitZones_.push_back({ZONE_HOME_EXAM_PILL, examStamp});
-    drawInkStampButton(g, examStamp, issueStr, ZinePaper(), ZineInk(), 11.5f, 2.0f);
+    std::wstring examStr = L"距考研 (" + manager_.getConfig().examDate + L") 冲刺 " +
+                           std::to_wstring(daysLeft) + L" 天";
+    Gdiplus::RectF examPill(cardRc.X + cardRc.Width * 0.5f - 140.0f, cardRc.Y + 18.0f, 280.0f, 36.0f);
+    if (currentPage_ == AppPage::HomeStage) hitZones_.push_back({ZONE_HOME_EXAM_PILL, examPill});
+    CollageArt::fillRound(g, glassPill, examPill, 18.0f);
+    CollageArt::icon(g, CollageArt::Icon::Calendar,
+                     Gdiplus::RectF(examPill.X + 14.0f, examPill.Y + 9.0f, 18.0f, 18.0f), Dopamine::Tomato(), 2.0f);
+    g.DrawString(examStr.c_str(), -1, &bold11,
+                 Gdiplus::RectF(examPill.X + 30.0f, examPill.Y, examPill.Width - 38.0f, examPill.Height),
+                 &centerFmt, &inkBr);
 
-    // 右上角：进入 Ins 手账与设置页的芥末黄版画印章按钮
-    Gdiplus::RectF journalEntry(pageRc.GetRight() - 186.0f, topY, 166.0f, 34.0f);
-    if (currentPage_ == AppPage::HomeStage) hitZones_.push_back({ZONE_HOME_OPEN_SETTINGS, journalEntry});
-    bool hovEntry = (hoveredZoneId_ == ZONE_HOME_OPEN_SETTINGS);
-    drawInkStampButton(g, journalEntry, L"✎ 手账与设置  →",
-                       hovEntry ? ZineInk() : ZineMustard(),
-                       hovEntry ? ZinePaper() : ZineInk(), 12.0f, 3.0f);
+    // 右上角入口：「任务与设置 ›」进入 Ins 手账杂志设置页
+    Gdiplus::RectF settingsEntryBtn(cardRc.GetRight() - 186.0f, cardRc.Y + 16.0f, 164.0f, 40.0f);
+    if (currentPage_ == AppPage::HomeStage) hitZones_.push_back({ZONE_HOME_OPEN_SETTINGS, settingsEntryBtn});
+    bool hovSet = (hoveredZoneId_ == ZONE_HOME_OPEN_SETTINGS);
+    CollageArt::softShadow(g, settingsEntryBtn, 20.0f, 8.0f, 52);
+    Gdiplus::SolidBrush entryBg(hovSet ? Dopamine::Sunny() : Gdiplus::Color(246, 255, 255, 255));
+    CollageArt::fillRound(g, entryBg, settingsEntryBtn, 20.0f);
+    Gdiplus::Pen entryRim(Dopamine::Ink(), 2.0f);
+    CollageArt::strokeRound(g, entryRim, settingsEntryBtn, 20.0f);
 
-    // ==================== 3. 中央宽幅复古插画轮播舞台 ====================
+    CollageArt::icon(g, CollageArt::Icon::List,
+                     Gdiplus::RectF(settingsEntryBtn.X + 14.0f, settingsEntryBtn.Y + 11.0f, 18.0f, 18.0f),
+                     Dopamine::Ink(), 2.1f);
+    g.DrawString(L"任务与设置  ›", -1, &bold12,
+                 Gdiplus::RectF(settingsEntryBtn.X + 30.0f, settingsEntryBtn.Y, settingsEntryBtn.Width - 36.0f, settingsEntryBtn.Height),
+                 &centerFmt, &inkBr);
+
+    // ==================== 3. 5场景水平轮播主视觉 ====================
     int sceneCount = static_cast<int>(manager_.getSceneCount());
-    float stripY   = pageRc.GetBottom() - 210.0f;
-    float availTop = pageRc.Y + 138.0f;
+    float stripY   = cardRc.GetBottom() - 206.0f;
+    float availTop = cardRc.Y + 178.0f;
     float availBot = stripY - 12.0f;
-    float availH   = (std::max)(150.0f, availBot - availTop);
+    float availH   = (std::max)(160.0f, availBot - availTop);
     float heroCenterY   = availTop + availH * 0.48f;
-    float baseHeroScale = (std::min)(1.15f, (std::max)(0.62f, availH / 315.0f));
-    float spacing       = pageRc.Width * 0.44f;
+    float baseHeroScale = (std::min)(1.18f, (std::max)(0.68f, availH / 285.0f));
+    float spacing       = cardRc.Width * 0.45f;
 
     for (int i = 0; i < sceneCount; ++i) {
         float rel = static_cast<float>(i) - std::fmod(carouselCurrentPos_, static_cast<float>(sceneCount));
         while (rel > sceneCount * 0.5f)  rel -= static_cast<float>(sceneCount);
         while (rel < -sceneCount * 0.5f) rel += static_cast<float>(sceneCount);
-        if (std::fabs(rel) > 1.32f) continue;
+        if (std::fabs(rel) > 1.35f) continue;
 
-        float itemX = pageRc.X + pageRc.Width * 0.5f + rel * spacing;
-        float itemScale = baseHeroScale * (1.0f - 0.20f * (std::min)(1.0f, std::fabs(rel)));
+        float itemX = cardRc.X + cardRc.Width * 0.5f + rel * spacing;
+        float itemScale = baseHeroScale * (1.0f - 0.22f * (std::min)(1.0f, std::fabs(rel)));
         const StudyScene& sc = manager_.getSceneAt(static_cast<size_t>(i));
         float doorVal = sc.isMusicRelaxScene() ? cabinDoorCurrent_ : 0.0f;
         sc.renderHeroTotem(g, itemX, heroCenterY, itemScale, animTimeSec_,
@@ -804,30 +840,34 @@ void MainWindow::drawFullImmersiveHome(Gdiplus::Graphics& g, int w, int h, float
     }
 
     if (currentPage_ == AppPage::HomeStage && activeScene.isMusicRelaxScene()) {
-        Gdiplus::RectF cabinHit(pageRc.X + pageRc.Width * 0.5f - 200.0f,
-                                heroCenterY - 150.0f, 400.0f, 300.0f);
+        Gdiplus::RectF cabinHit(cardRc.X + cardRc.Width * 0.5f - 175.0f,
+                                heroCenterY - 140.0f, 350.0f, 285.0f);
         hitZones_.push_back({ZONE_STAGE_HERO_CENTER, cabinHit});
     }
 
-    // 左右方形版画切页按钮 (< / >)
-    Gdiplus::RectF prevBtn(pageRc.X + 24.0f, heroCenterY - 21.0f, 42.0f, 42.0f);
-    Gdiplus::RectF nextBtn(pageRc.GetRight() - 66.0f, heroCenterY - 21.0f, 42.0f, 42.0f);
+    // 左右毛玻璃圆形箭头
+    Gdiplus::RectF prevRc(cardRc.X + 26.0f, heroCenterY - 24.0f, 48.0f, 48.0f);
+    Gdiplus::RectF nextRc(cardRc.GetRight() - 74.0f, heroCenterY - 24.0f, 48.0f, 48.0f);
     if (currentPage_ == AppPage::HomeStage) {
-        hitZones_.push_back({ZONE_STAGE_PREV, prevBtn});
-        hitZones_.push_back({ZONE_STAGE_NEXT, nextBtn});
+        hitZones_.push_back({ZONE_STAGE_PREV, prevRc});
+        hitZones_.push_back({ZONE_STAGE_NEXT, nextRc});
     }
-    drawInkStampButton(g, prevBtn, L"←",
-                       hoveredZoneId_ == ZONE_STAGE_PREV ? ZineMustard() : ZinePaper(), ZineInk(), 15.0f, 3.0f);
-    drawInkStampButton(g, nextBtn, L"→",
-                       hoveredZoneId_ == ZONE_STAGE_NEXT ? ZineMustard() : ZinePaper(), ZineInk(), 15.0f, 3.0f);
+    Gdiplus::SolidBrush navBr1(Gdiplus::Color(hoveredZoneId_ == ZONE_STAGE_PREV ? 250 : 205, 255, 255, 255));
+    Gdiplus::SolidBrush navBr2(Gdiplus::Color(hoveredZoneId_ == ZONE_STAGE_NEXT ? 250 : 205, 255, 255, 255));
+    g.FillEllipse(&navBr1, prevRc);
+    g.FillEllipse(&navBr2, nextRc);
+    CollageArt::icon(g, CollageArt::Icon::ChevronLeft,
+                     Gdiplus::RectF(prevRc.X + 12.0f, prevRc.Y + 12.0f, 24.0f, 24.0f), Dopamine::Ink(), 2.4f);
+    CollageArt::icon(g, CollageArt::Icon::ChevronRight,
+                     Gdiplus::RectF(nextRc.X + 12.0f, nextRc.Y + 12.0f, 24.0f, 24.0f), Dopamine::Ink(), 2.4f);
 
-    // ==================== 4. 5 枚真实手绘涂鸦场景贴纸邮票栏 ====================
-    float stripW = (std::min)(540.0f, pageRc.Width - 80.0f);
-    float stripX = pageRc.X + (pageRc.Width - stripW) * 0.5f;
-    float gapS   = 14.0f;
+    // ==================== 4. 居中悬浮的 5 枚美式拼贴场景切换贴纸坞 ====================
+    float stripW = (std::min)(610.0f, cardRc.Width - 80.0f);
+    float stripX = cardRc.X + (cardRc.Width - stripW) * 0.5f;
+    float gapS   = 12.0f;
     float logoW  = (stripW - gapS * (sceneCount - 1)) / static_cast<float>(sceneCount);
     for (int i = 0; i < sceneCount; ++i) {
-        Gdiplus::RectF bRc(stripX + i * (logoW + gapS), stripY, logoW, 92.0f);
+        Gdiplus::RectF bRc(stripX + i * (logoW + gapS), stripY, logoW, 66.0f);
         int zid = ZONE_SCENE_LOGO_BASE + i;
         if (currentPage_ == AppPage::HomeStage) hitZones_.push_back({zid, bRc});
         bool isAct = (manager_.getActiveSceneIndex() == i);
@@ -835,88 +875,91 @@ void MainWindow::drawFullImmersiveHome(Gdiplus::Graphics& g, int w, int h, float
         manager_.getSceneAt(static_cast<size_t>(i)).renderCollageLogo(g, bRc, isAct, isHov, animTimeSec_);
     }
 
-    // ==================== 5. 底部复古纸质票根控制条 (Ticket Control Strip) ====================
-    float ticketW = (std::min)(680.0f, pageRc.Width - 60.0f);
-    float ticketX = pageRc.X + (pageRc.Width - ticketW) * 0.5f;
-    float ticketY = pageRc.GetBottom() - 108.0f;
-    Gdiplus::RectF ticketRc(ticketX, ticketY, ticketW, 92.0f);
+    // ==================== 5. 底部居中 Apple 毛玻璃悬浮控制舱 ====================
+    float dockW = (std::min)(650.0f, cardRc.Width - 60.0f);
+    float dockX = cardRc.X + (cardRc.Width - dockW) * 0.5f;
+    float dockY = cardRc.GetBottom() - 128.0f;
+    Gdiplus::RectF dockRc(dockX, dockY, dockW, 112.0f);
 
     if (activeScene.isMusicRelaxScene()) {
-        drawHomeCabinMusicTicket(g, ticketRc);
+        drawHomeCabinMusicDock(g, dockRc);
     } else {
-        drawHomeStudyTicket(g, ticketRc, pal);
+        drawHomeStudyDock(g, dockRc, pal);
     }
 
     g.Restore(clipSt);
+
+    Gdiplus::Pen outerRim(Gdiplus::Color(135, 255, 255, 255), 1.6f);
+    CollageArt::strokeRound(g, outerRim, cardRc, 28.0f);
 }
 
-void MainWindow::drawHomeStudyTicket(Gdiplus::Graphics& g,
-                                     const Gdiplus::RectF& ticketRc,
-                                     const ScenePalette& pal) {
-    // 复古硬卡纸票根造型：实色 4px 炭黑硬阴影 + 暖米白纸底 + 2px 粗黑框 + 票根竖向虚线分割
-    Gdiplus::SolidBrush shBr(ZineInk());
-    g.FillRectangle(&shBr, ticketRc.X + 4.0f, ticketRc.Y + 4.0f, ticketRc.Width, ticketRc.Height);
-    Gdiplus::SolidBrush paperBr(ZinePaper());
-    g.FillRectangle(&paperBr, ticketRc);
-    Gdiplus::Pen inkBorder(ZineInk(), 2.0f);
-    g.DrawRectangle(&inkBorder, ticketRc.X, ticketRc.Y, ticketRc.Width, ticketRc.Height);
+void MainWindow::drawHomeStudyDock(Gdiplus::Graphics& g,
+                                   const Gdiplus::RectF& dockRc,
+                                   const ScenePalette& pal) {
+    CollageArt::frostedCard(g, dockRc, 26.0f, 238);
 
-    float stubX = ticketRc.X + 184.0f;
-    Gdiplus::Pen dashPen(ZineInk(), 1.5f);
-    dashPen.SetDashStyle(Gdiplus::DashStyleDash);
-    g.DrawLine(&dashPen, stubX, ticketRc.Y + 8.0f, stubX, ticketRc.GetBottom() - 8.0f);
-
-    // 左存根：粗黑画报大时钟
-    std::wstring mmss = manager_.getTimer().formatRemainingMMSS();
-    Gdiplus::Font clockFont(L"Impact", 44.0f, Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::SolidBrush inkBr(Dopamine::Ink());
+    Gdiplus::SolidBrush grayBr(Dopamine::AppleGray());
+    Gdiplus::SolidBrush whiteBr(Gdiplus::Color(255, 255, 255, 255));
     Gdiplus::StringFormat centerFmt;
     centerFmt.SetAlignment(Gdiplus::StringAlignmentCenter);
     centerFmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-    g.DrawString(mmss.c_str(), -1, &clockFont,
-                 Gdiplus::RectF(ticketRc.X + 6.0f, ticketRc.Y + 8.0f, 172.0f, 54.0f), &centerFmt, &shBr);
-
-    // 进度刻线
-    Gdiplus::RectF progBox(ticketRc.X + 18.0f, ticketRc.Y + 68.0f, 148.0f, 10.0f);
-    g.DrawRectangle(&inkBorder, progBox.X, progBox.Y, progBox.Width, progBox.Height);
-    float ratio = manager_.getTimer().getProgressRatio();
-    if (ratio > 0.01f) {
-        Gdiplus::SolidBrush fillBr(pal.primaryPop);
-        g.FillRectangle(&fillBr, progBox.X + 1.5f, progBox.Y + 1.5f, (progBox.Width - 3.0f) * ratio, progBox.Height - 3.0f);
-    }
-
-    // 右票面：当前绑定任务（点击进手账页）+ 时长印章 [25][50][90] + 操作印章
-    const StudyTask* curTask = manager_.findTaskById(manager_.getSelectedTaskId());
-    std::wstring taskLine = curTask
-        ? (L"✎ " + curTask->getSubjectTag() + L" · " + curTask->getTitle() + L"  [切换]")
-        : L"✎ 点击此处翻开手账本选择考研任务 →";
-    Gdiplus::RectF taskRc(stubX + 16.0f, ticketRc.Y + 11.0f, ticketRc.GetRight() - stubX - 170.0f, 24.0f);
-    if (currentPage_ == AppPage::HomeStage) hitZones_.push_back({ZONE_STAGE_TASK_JUMP, taskRc});
-
-    Gdiplus::Font bold12(CollageArt::cjkFamily(), 12.0f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
     Gdiplus::StringFormat noWrap;
     noWrap.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
     noWrap.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-    g.DrawString(taskLine.c_str(), -1, &bold12, taskRc, &noWrap, &shBr);
 
-    // 右上三枚迷你时长方块印章
+    std::wstring mmss = manager_.getTimer().formatRemainingMMSS();
+    Gdiplus::Font clockFont(CollageArt::displayFamily(), 42.0f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    g.DrawString(mmss.c_str(), -1, &clockFont,
+                 Gdiplus::RectF(dockRc.X + 22.0f, dockRc.Y + 8.0f, 165.0f, 54.0f), nullptr, &inkBr);
+
+    const StudyTask* curTask = manager_.findTaskById(manager_.getSelectedTaskId());
+    std::wstring taskText = curTask
+        ? (curTask->getSubjectTag() + L" · " + curTask->getTitle() + L"  ›")
+        : L"点击此处选择或新建考研冲刺任务  ›";
+    Gdiplus::RectF taskJumpRc(dockRc.X + 188.0f, dockRc.Y + 12.0f, dockRc.Width - 360.0f, 26.0f);
+    if (currentPage_ == AppPage::HomeStage) hitZones_.push_back({ZONE_STAGE_TASK_JUMP, taskJumpRc});
+
+    Gdiplus::Font titleFont(CollageArt::cjkFamily(), 12.5f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    g.DrawString(taskText.c_str(), -1, &titleFont, taskJumpRc, &noWrap, &inkBr);
+
+    std::wstring subLine = manager_.getTimer().getPhaseLabel() + L" · " +
+                           manager_.getActiveScene().getSceneName() + L" 加成 ×" +
+                           std::to_wstring(manager_.getActiveScene().getFocusScoreMultiplier()).substr(0, 4);
+    Gdiplus::Font subFont(CollageArt::cjkFamily(), 11.0f, Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    g.DrawString(subLine.c_str(), -1, &subFont,
+                 Gdiplus::RectF(dockRc.X + 188.0f, dockRc.Y + 38.0f, dockRc.Width - 360.0f, 18.0f),
+                 &noWrap, &grayBr);
+
     int curDur = manager_.getTimer().getFocusDurationMinutes();
-    const int qMins[3]  = {25, 50, 90};
+    const int qMins[3] = {25, 50, 90};
     const int qZones[3] = {ZONE_STAGE_QUICK_25, ZONE_STAGE_QUICK_50, ZONE_STAGE_QUICK_90};
-    const wchar_t* qLbl[3] = {L"25m", L"50m", L"90m"};
+    const wchar_t* qLabels[3] = {L"25m", L"50m", L"90m"};
+    Gdiplus::Font tinyBold(CollageArt::cjkFamily(), 10.5f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
     for (int i = 0; i < 3; ++i) {
-        Gdiplus::RectF qRc(ticketRc.GetRight() - 146.0f + i * 45.0f, ticketRc.Y + 10.0f, 40.0f, 24.0f);
+        Gdiplus::RectF qRc(dockRc.GetRight() - 160.0f + i * 48.0f, dockRc.Y + 15.0f, 44.0f, 24.0f);
         if (currentPage_ == AppPage::HomeStage) hitZones_.push_back({qZones[i], qRc});
         bool act = (curDur == qMins[i]);
-        drawInkStampButton(g, qRc, qLbl[i], act ? ZineInk() : ZinePaper(),
-                           act ? ZinePaper() : ZineInk(), 10.5f, 0.0f);
+        Gdiplus::SolidBrush qBg(act ? Dopamine::Ink() : Gdiplus::Color(255, 236, 236, 242));
+        CollageArt::fillRound(g, qBg, qRc, 12.0f);
+        g.DrawString(qLabels[i], -1, &tinyBold, qRc, &centerFmt, act ? &whiteBr : &inkBr);
     }
 
-    // 下排四个版画印章按钮
-    float by = ticketRc.Y + 46.0f;
-    Gdiplus::RectF bPlay(stubX + 16.0f, by, 136.0f, 33.0f);
-    Gdiplus::RectF bFin(stubX + 162.0f, by, 126.0f, 33.0f);
-    Gdiplus::RectF bRst(stubX + 298.0f, by, 76.0f, 33.0f);
-    Gdiplus::RectF bAuto(stubX + 384.0f, by, ticketRc.GetRight() - (stubX + 384.0f) - 14.0f, 33.0f);
+    Gdiplus::RectF trackRc(dockRc.X + 22.0f, dockRc.Y + 62.0f, dockRc.Width - 44.0f, 6.0f);
+    Gdiplus::SolidBrush trackBr(Gdiplus::Color(255, 228, 228, 234));
+    CollageArt::fillRound(g, trackBr, trackRc, 3.0f);
+    float ratio = manager_.getTimer().getProgressRatio();
+    if (ratio > 0.005f) {
+        Gdiplus::SolidBrush progBr(pal.primaryPop);
+        CollageArt::fillRound(g, progBr,
+                              Gdiplus::RectF(trackRc.X, trackRc.Y, trackRc.Width * ratio, 6.0f), 3.0f);
+    }
+
+    float by = dockRc.Y + 74.0f;
+    Gdiplus::RectF bPlay(dockRc.X + 22.0f, by, 152.0f, 29.0f);
+    Gdiplus::RectF bFin(dockRc.X + 184.0f, by, 134.0f, 29.0f);
+    Gdiplus::RectF bRst(dockRc.X + 328.0f, by, 92.0f, 29.0f);
+    Gdiplus::RectF bAuto(dockRc.X + 430.0f, by, dockRc.Width - 452.0f, 29.0f);
 
     if (currentPage_ == AppPage::HomeStage) {
         hitZones_.push_back({ZONE_STAGE_START_PAUSE, bPlay});
@@ -926,45 +969,71 @@ void MainWindow::drawHomeStudyTicket(Gdiplus::Graphics& g,
     }
 
     bool running = manager_.getTimer().isRunning();
-    drawInkStampButton(g, bPlay, running ? L"❚❚ 暂停专注" : L"▶ 开始专注",
-                       running ? ZineCoral() : pal.primaryPop, ZinePaper(), 11.5f, 2.5f);
-    drawInkStampButton(g, bFin, L"✓ 盖章打卡", ZineMustard(), ZineInk(), 11.5f, 2.5f);
-    drawInkStampButton(g, bRst, L"重置", ZinePaper(), ZineInk(), 11.5f, 2.0f);
-    drawInkStampButton(g, bAuto, autoCarouselDemo_ ? L"轮播:ON" : L"轮播:OFF",
-                       autoCarouselDemo_ ? ZineMint() : ZinePaper(), ZineInk(), 10.5f, 2.0f);
+    Gdiplus::SolidBrush playBg(running ? Dopamine::Tomato() : Dopamine::Cobalt());
+    CollageArt::fillRound(g, playBg, bPlay, 14.5f);
+    Gdiplus::Font btnFont(CollageArt::cjkFamily(), 11.5f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    g.DrawString(running ? L"❚❚ 暂停专注" : L"▶ 开始专注", -1, &btnFont, bPlay, &centerFmt, &whiteBr);
+
+    Gdiplus::SolidBrush softGray(Gdiplus::Color(255, 238, 238, 243));
+    CollageArt::fillRound(g, softGray, bFin, 14.5f);
+    g.DrawString(L"✓ 完成本轮打卡", -1, &btnFont, bFin, &centerFmt, &inkBr);
+
+    CollageArt::fillRound(g, softGray, bRst, 14.5f);
+    g.DrawString(L"重置", -1, &btnFont, bRst, &centerFmt, &inkBr);
+
+    Gdiplus::SolidBrush autoBg(autoCarouselDemo_ ? Dopamine::Sunny() : Gdiplus::Color(255, 238, 238, 243));
+    CollageArt::fillRound(g, autoBg, bAuto, 14.5f);
+    g.DrawString(autoCarouselDemo_ ? L"自动轮播: 开启" : L"自动轮播: 锁定", -1, &btnFont, bAuto, &centerFmt, &inkBr);
 }
 
-void MainWindow::drawHomeCabinMusicTicket(Gdiplus::Graphics& g, const Gdiplus::RectF& ticketRc) {
-    // 复古磁带 / 演唱会入场券票根造型
-    Gdiplus::SolidBrush shBr(ZineInk());
-    g.FillRectangle(&shBr, ticketRc.X + 4.0f, ticketRc.Y + 4.0f, ticketRc.Width, ticketRc.Height);
-    Gdiplus::SolidBrush paperBr(ZinePaper());
-    g.FillRectangle(&paperBr, ticketRc);
-    Gdiplus::Pen inkBorder(ZineInk(), 2.0f);
-    g.DrawRectangle(&inkBorder, ticketRc.X, ticketRc.Y, ticketRc.Width, ticketRc.Height);
+void MainWindow::drawHomeCabinMusicDock(Gdiplus::Graphics& g, const Gdiplus::RectF& dockRc) {
+    CollageArt::frostedCard(g, dockRc, 26.0f, 242);
+
+    Gdiplus::SolidBrush inkBr(Dopamine::Ink());
+    Gdiplus::SolidBrush grayBr(Dopamine::AppleGray());
+    Gdiplus::SolidBrush whiteBr(Gdiplus::Color(255, 255, 255, 255));
+    Gdiplus::StringFormat centerFmt;
+    centerFmt.SetAlignment(Gdiplus::StringAlignmentCenter);
+    centerFmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
+    Gdiplus::StringFormat noWrap;
+    noWrap.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
+    noWrap.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
 
     bool doorOpened = (cabinDoorTarget_ > 0.5f);
     const MusicTrack* cur = musicPlayer_.getCurrentTrack();
 
-    // 顶部曲目栏
-    std::wstring headline = !doorOpened
-        ? L"MOJO CABIN 5525 · 点击上方木屋大门或下方「推开门听歌」进入音乐派对！"
-        : (L"♪ NOW SPINNING: " + (cur ? (cur->title + L"  —  " + cur->subtitle) : L""));
-    Gdiplus::Font bold12(CollageArt::cjkFamily(), 12.0f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    Gdiplus::StringFormat noWrap;
-    noWrap.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
-    noWrap.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-    g.DrawString(headline.c_str(), -1, &bold12,
-                 Gdiplus::RectF(ticketRc.X + 18.0f, ticketRc.Y + 11.0f, ticketRc.Width - 36.0f, 22.0f),
-                 &noWrap, &shBr);
+    Gdiplus::RectF coverRc(dockRc.X + 20.0f, dockRc.Y + 13.0f, 46.0f, 46.0f);
+    Gdiplus::LinearGradientBrush covBr(
+        Gdiplus::PointF(coverRc.X, coverRc.Y), Gdiplus::PointF(coverRc.GetRight(), coverRc.GetBottom()),
+        Dopamine::Cobalt(), Dopamine::Pink());
+    CollageArt::fillRound(g, covBr, coverRc, 12.0f);
+    CollageArt::icon(g, CollageArt::Icon::Note,
+                     Gdiplus::RectF(coverRc.X + 10.0f, coverRc.Y + 10.0f, 26.0f, 26.0f),
+                     Gdiplus::Color(255, 255, 255, 255), 2.1f);
 
-    float by = ticketRc.Y + 44.0f;
-    Gdiplus::RectF bDoor(ticketRc.X + 18.0f, by, 148.0f, 34.0f);
-    Gdiplus::RectF bPrev(ticketRc.X + 176.0f, by, 54.0f, 34.0f);
-    Gdiplus::RectF bPlay(ticketRc.X + 238.0f, by, 118.0f, 34.0f);
-    Gdiplus::RectF bNext(ticketRc.X + 364.0f, by, 54.0f, 34.0f);
-    Gdiplus::RectF bImp(ticketRc.X + 428.0f, by, 116.0f, 34.0f);
-    Gdiplus::RectF bList(ticketRc.X + 552.0f, by, ticketRc.GetRight() - (ticketRc.X + 552.0f) - 16.0f, 34.0f);
+    std::wstring trackTitle = !doorOpened
+        ? L"五月天 · MojoFamily 森林音乐小木屋"
+        : (cur ? cur->title : L"选择一首曲目开始放松");
+    std::wstring trackSub = !doorOpened
+        ? L"点击上方小木屋大门或下方「推门进屋听歌」，进去听首五月天放松一下吧！"
+        : (cur ? (cur->subtitle + (musicPlayer_.isPlaying() ? L"  ·  ♪ 正在播放" : L"  ·  已暂停")) : L"");
+
+    Gdiplus::Font tFont(CollageArt::cjkFamily(), 13.5f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    Gdiplus::Font sFont(CollageArt::cjkFamily(), 11.0f, Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    g.DrawString(trackTitle.c_str(), -1, &tFont,
+                 Gdiplus::RectF(dockRc.X + 78.0f, dockRc.Y + 14.0f, dockRc.Width - 96.0f, 22.0f),
+                 &noWrap, &inkBr);
+    g.DrawString(trackSub.c_str(), -1, &sFont,
+                 Gdiplus::RectF(dockRc.X + 78.0f, dockRc.Y + 38.0f, dockRc.Width - 96.0f, 18.0f),
+                 &noWrap, &grayBr);
+
+    float by = dockRc.Y + 70.0f;
+    Gdiplus::RectF bDoor(dockRc.X + 20.0f, by, 142.0f, 31.0f);
+    Gdiplus::RectF bPrev(dockRc.X + 172.0f, by, 48.0f, 31.0f);
+    Gdiplus::RectF bPlay(dockRc.X + 226.0f, by, 108.0f, 31.0f);
+    Gdiplus::RectF bNext(dockRc.X + 340.0f, by, 48.0f, 31.0f);
+    Gdiplus::RectF bImp(dockRc.X + 398.0f, by, 114.0f, 31.0f);
+    Gdiplus::RectF bList(dockRc.X + 520.0f, by, dockRc.Width - 540.0f, 31.0f);
 
     if (currentPage_ == AppPage::HomeStage) {
         hitZones_.push_back({ZONE_CABIN_DOOR_BTN,     bDoor});
@@ -975,16 +1044,33 @@ void MainWindow::drawHomeCabinMusicTicket(Gdiplus::Graphics& g, const Gdiplus::R
         hitZones_.push_back({ZONE_HOME_OPEN_PLAYLIST, bList});
     }
 
-    drawInkStampButton(g, bDoor, doorOpened ? L"掩上木屋门" : L"推开门听歌",
-                       doorOpened ? ZineMustard() : ZineCoral(),
-                       doorOpened ? ZineInk() : ZinePaper(), 11.5f, 2.5f);
-    drawInkStampButton(g, bPrev, L"|◁", ZinePaper(), ZineInk(), 11.5f, 2.0f);
-    drawInkStampButton(g, bPlay, musicPlayer_.isPlaying() ? L"❚❚ 暂停" : L"▶ 播放",
-                       musicPlayer_.isPlaying() ? ZineMint() : ZineCobalt(),
-                       musicPlayer_.isPlaying() ? ZineInk() : ZinePaper(), 11.5f, 2.5f);
-    drawInkStampButton(g, bNext, L"▷|", ZinePaper(), ZineInk(), 11.5f, 2.0f);
-    drawInkStampButton(g, bImp,  L"＋ 导入MP3", ZinePaper(), ZineCobalt(), 11.5f, 2.0f);
-    drawInkStampButton(g, bList, L"唱片架 →", ZineMustard(), ZineInk(), 11.5f, 2.0f);
+    Gdiplus::Font btnFont(CollageArt::cjkFamily(), 11.5f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+
+    Gdiplus::SolidBrush doorBg(doorOpened ? Dopamine::Sunny() : Dopamine::Orange());
+    CollageArt::fillRound(g, doorBg, bDoor, 15.5f);
+    g.DrawString(doorOpened ? L"掩上木门" : L"推门进屋听歌", -1, &btnFont, bDoor, &centerFmt,
+                 doorOpened ? &inkBr : &whiteBr);
+
+    Gdiplus::SolidBrush softPill(Gdiplus::Color(255, 236, 236, 242));
+    CollageArt::fillRound(g, softPill, bPrev, 15.5f);
+    CollageArt::icon(g, CollageArt::Icon::Prev,
+                     Gdiplus::RectF(bPrev.X + 15.0f, bPrev.Y + 6.5f, 18.0f, 18.0f), Dopamine::Ink(), 1.8f);
+
+    Gdiplus::SolidBrush playBg(musicPlayer_.isPlaying() ? Dopamine::Pink() : Dopamine::Cobalt());
+    CollageArt::fillRound(g, playBg, bPlay, 15.5f);
+    g.DrawString(musicPlayer_.isPlaying() ? L"❚❚ 暂停" : L"▶ 播放", -1, &btnFont, bPlay, &centerFmt, &whiteBr);
+
+    CollageArt::fillRound(g, softPill, bNext, 15.5f);
+    CollageArt::icon(g, CollageArt::Icon::Next,
+                     Gdiplus::RectF(bNext.X + 15.0f, bNext.Y + 6.5f, 18.0f, 18.0f), Dopamine::Ink(), 1.8f);
+
+    Gdiplus::SolidBrush impBg(Gdiplus::Color(255, 232, 240, 254));
+    CollageArt::fillRound(g, impBg, bImp, 15.5f);
+    Gdiplus::SolidBrush cobaltText(Dopamine::Cobalt());
+    g.DrawString(L"＋ 导入MP3", -1, &btnFont, bImp, &centerFmt, &cobaltText);
+
+    CollageArt::fillRound(g, softPill, bList, 15.5f);
+    g.DrawString(L"歌单管理 ›", -1, &btnFont, bList, &centerFmt, &inkBr);
 }
 
 // ============================================================================
@@ -1447,18 +1533,21 @@ void MainWindow::onLButtonDown(int x, int y) {
             if (cabinDoorTarget_ < 0.5f) { cabinDoorTarget_ = 1.0f; startAnimTimer(); }
             audio_.setRainNoiseEnabled(false);
             musicPlayer_.prevTrack();
+            if (musicPlayer_.isPlaying()) startAnimTimer();
             refreshListBox();
             break;
         case ZONE_MUSIC_PLAY_PAUSE:
             if (cabinDoorTarget_ < 0.5f) { cabinDoorTarget_ = 1.0f; startAnimTimer(); }
             audio_.setRainNoiseEnabled(false);
             musicPlayer_.togglePlayPause();
+            if (musicPlayer_.isPlaying()) startAnimTimer();
             refreshListBox();
             break;
         case ZONE_MUSIC_NEXT:
             if (cabinDoorTarget_ < 0.5f) { cabinDoorTarget_ = 1.0f; startAnimTimer(); }
             audio_.setRainNoiseEnabled(false);
             musicPlayer_.nextTrack();
+            if (musicPlayer_.isPlaying()) startAnimTimer();
             refreshListBox();
             break;
         case ZONE_MUSIC_IMPORT:
@@ -1732,11 +1821,11 @@ void MainWindow::demoOutOfBoundsException() {
 
 void MainWindow::showAboutDialog() {
     std::wstring text =
-        L"FocusFlow Zine v3.0 · 复古手绘涂鸦自习室 & Ins 杂志手账系统\r\n"
+        L"FocusFlow Studio · 美式多巴胺拼贴自习室 & Ins 杂志手账设置系统\r\n"
         L"━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\r\n"
-        L"• 真实插画缓存引擎：AssetCache 一次性将 11 张手绘涂鸦贴纸与木屋插画预烘焙为 32bppPARGB，切换零卡顿\r\n"
+        L"• 全屏沉浸主舞台：美式白边模切贴纸场景坞 + 五月天 MojoFamily 3D 推门音乐小木屋\r\n"
         L"• Ins 独立杂志网格设置页：暖棉纸 + 实黑墨线建筑分格 + 自绘手账笔记本列表 (LBS_OWNERDRAWFIXED)\r\n"
-        L"• 面向对象类规模：共 19 个职责清晰的 C++ 类、三套继承多态体系、<fstream> 四文件持久化";
+        L"• 架构与性能：共 18 个职责清晰的 C++ 类，纯代码矢量渲染 + 持久化双缓冲预烘焙背景零卡顿优化";
     MessageBoxW(hwnd_, text.c_str(), L"关于系统面向对象架构", MB_OK | MB_ICONINFORMATION);
 }
 

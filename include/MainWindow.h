@@ -24,9 +24,10 @@ enum class SettingsTab {
 };
 
 /**
- * @brief FocusFlow Studio v3.0 主窗口类
- * 1. 性能优化：持久化双缓冲 HBITMAP + 预烘焙场景静态底图缓存 + 按需启停 60FPS 动画定时器（零空闲 CPU 占用，切换丝滑不卡顿）
- * 2. 视觉升级：接入 11 张手绘涂鸦贴纸 Logo 与复古画报插画素材；设置页彻底去除 AI 圆角塑料感，采用 Ins 独立杂志墨线网格与手账本列表 (LBS_OWNERDRAWFIXED LISTBOX)
+ * @brief FocusFlow Studio 主窗口类
+ * 1. 全屏沉浸主舞台：保留美式多巴胺拼贴贴纸 Logo、场景多态动效与五月天 5525 小木屋 3D 推门主视觉
+ * 2. Ins 独立杂志网格设置页：暖棉纸 + 实黑墨线建筑分格 + 原生自绘手账本列表 (LBS_OWNERDRAWFIXED LISTBOX)
+ * 3. 性能优化：持久化双缓冲 HBITMAP + 预烘焙场景静态底图缓存 + 按需启停 60FPS 动画定时器
  */
 class MainWindow {
 public:
@@ -74,8 +75,8 @@ private:
     // GDI+ 绘制
     void onPaint(HDC hdc);
     void drawFullImmersiveHome(Gdiplus::Graphics& g, int w, int h, float slideOffsetX);
-    void drawHomeStudyTicket(Gdiplus::Graphics& g, const Gdiplus::RectF& ticketRc, const ScenePalette& pal);
-    void drawHomeCabinMusicTicket(Gdiplus::Graphics& g, const Gdiplus::RectF& ticketRc);
+    void drawHomeStudyDock(Gdiplus::Graphics& g, const Gdiplus::RectF& dockRc, const ScenePalette& pal);
+    void drawHomeCabinMusicDock(Gdiplus::Graphics& g, const Gdiplus::RectF& dockRc);
 
     void drawInsEditorialSettings(Gdiplus::Graphics& g, int w, int h, float slideOffsetX);
     void drawOwnerDrawButton(const DRAWITEMSTRUCT* dis);
