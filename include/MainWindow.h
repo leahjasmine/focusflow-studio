@@ -5,32 +5,29 @@
 #include "MusicPlayer.h"
 #include "StudyRoomManager.h"
 #include <windows.h>
-#include <commctrl.h>
 #include <gdiplus.h>
+#include <memory>
 #include <string>
 #include <vector>
 
 namespace FocusFlow {
 
-/**
- * @brief 顶层页面路由枚举
- * HomeStage   = 100% 全窗口沉浸式多巴胺自习室 / 五月天音乐小木屋主界面（无右侧杂乱表单打扰）
- * SettingsHub = 点击右上角「任务与设置」按钮后滑入的 Apple 系统设置风独立控制中心界面
- */
 enum class AppPage {
-    HomeStage   = 0,
-    SettingsHub = 1
+    HomeStage   = 0, // 全屏复古画报沉浸主舞台
+    SettingsHub = 1  // Ins 独立杂志手账网格设置页
+};
+
+enum class SettingsTab {
+    Tasks    = 0, // 01 冲刺手账
+    Playlist = 1, // 02 木屋唱片架
+    History  = 2  // 03 打卡日历簿
 };
 
 /**
- * @brief 独立设置中心页内的分栏 Tab
+ * @brief FocusFlow Studio v3.0 主窗口类
+ * 1. 性能优化：持久化双缓冲 HBITMAP + 预烘焙场景静态底图缓存 + 按需启停 60FPS 动画定时器（零空闲 CPU 占用，切换丝滑不卡顿）
+ * 2. 视觉升级：接入 11 张手绘涂鸦贴纸 Logo 与复古画报插画素材；设置页彻底去除 AI 圆角塑料感，采用 Ins 独立杂志墨线网格与手账本列表 (LBS_OWNERDRAWFIXED LISTBOX)
  */
-enum class SettingsTab {
-    Tasks    = 0, // 考研冲刺任务管理
-    Playlist = 1, // 五月天小木屋歌单与本地 MP3 导入
-    History  = 2  // 专注打卡流水与番茄参数设置
-};
-
 class MainWindow {
 public:
     explicit MainWindow(StudyRoomManager& manager);
@@ -45,38 +42,49 @@ private:
         Gdiplus::RectF rect;
     };
 
+    struct ListRowData {
+        int entityId;          // taskId 或 trackIndex 或 -1
+        bool checkedOrActive;  // 已完成 或 正在播放
+        bool isCurrentBound;   // 当前绑定专注中
+        std::wstring badgeTag; // 科目或状态短签
+        std::wstring mainText; // 主标题
+        std::wstring rightMeta;// 右侧多态摘要
+    };
+
     static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
     HMENU buildMenuBar();
     void initControls(HWND hwnd);
     void layoutControls(int clientW, int clientH);
     void syncChildControlsVisibility();
-    void refreshListView();
+    void refreshListBox();
 
-    // 页面丝滑切换（主界面 <-> 独立设置页）
+    // 极速缓存与按需动画调度
+    void ensureBackBuffer(HDC refDC, int w, int h);
+    void rebuildStageBackdropCache(int w, int h);
+    void startAnimTimer();
+    void stopAnimTimerIfSettled();
+
     void navigateToPage(AppPage targetPage, SettingsTab targetTab = SettingsTab::Tasks);
-
-    // 60FPS 动画脉冲 + 1Hz 番茄钟秒脉冲
     void onAnimTick();
     void onPomodoroSecondTick();
     void glideToScene(int sceneIndex, int directionHint = 0);
     void toggleCabinDoor();
 
-    // GDI+ 双缓冲渲染
+    // GDI+ 绘制
     void onPaint(HDC hdc);
     void drawFullImmersiveHome(Gdiplus::Graphics& g, int w, int h, float slideOffsetX);
-    void drawHomeStudyDock(Gdiplus::Graphics& g, const Gdiplus::RectF& dockRc, const ScenePalette& pal);
-    void drawHomeCabinMusicDock(Gdiplus::Graphics& g, const Gdiplus::RectF& dockRc);
+    void drawHomeStudyTicket(Gdiplus::Graphics& g, const Gdiplus::RectF& ticketRc, const ScenePalette& pal);
+    void drawHomeCabinMusicTicket(Gdiplus::Graphics& g, const Gdiplus::RectF& ticketRc);
 
-    void drawFullSettingsPage(Gdiplus::Graphics& g, int w, int h, float slideOffsetX);
+    void drawInsEditorialSettings(Gdiplus::Graphics& g, int w, int h, float slideOffsetX);
     void drawOwnerDrawButton(const DRAWITEMSTRUCT* dis);
-    LRESULT handleListViewCustomDraw(LPNMLVCUSTOMDRAW lvcd);
+    void drawOwnerDrawListBoxRow(const DRAWITEMSTRUCT* dis);
 
-    // 交互分发
+    // 交互处理
     void onMouseMove(int x, int y);
     void onLButtonDown(int x, int y);
-    void onCommand(int cmdId);
-    void onListViewNotify(LPNMHDR nmhdr);
+    void onCommand(int cmdId, int notifyCode);
 
     // 业务操作
     void actionQuickAddTask();
@@ -89,7 +97,7 @@ private:
     void actionExportCsv();
     void actionImportLocalMusic();
 
-    // 答辩异常一键演示
+    // 答辩异常演示
     void demoInvalidInputException();
     void demoFileOpenException();
     void demoOutOfBoundsException();
@@ -100,10 +108,8 @@ private:
     MusicPlayer musicPlayer_;
 
     HWND hwnd_;
-    // 以下原生控件仅在 SettingsHub（独立设置页）激活时显示，主界面保持 100% 纯净画布！
     HWND edtQuickTask_;
-    HWND listView_;
-    HIMAGELIST rowHeightImgList_;
+    HWND listBox_; // 原生自绘手账本列表控件 (LISTBOX + LBS_OWNERDRAWFIXED)
     HWND btnAddTask_;
     HWND btnDoneTask_;
     HWND btnDelTask_;
@@ -111,14 +117,26 @@ private:
 
     HFONT hFontUi_;
     HFONT hFontEdit_;
-    HBRUSH hInputBgBrush_;
+    HBRUSH hPaperInputBrush_;
 
-    // 页面路由与平滑转场进度 (0.0 = HomeStage, 1.0 = SettingsHub)
+    // 持久化窗口后备缓冲（仅在 WM_SIZE 变化时分配，消除每帧内存抖动）
+    HDC backDC_;
+    HBITMAP backBmp_;
+    HBITMAP backOldBmp_;
+    int bufW_;
+    int bufH_;
+
+    // 预烘焙主舞台静态杂志背景图（仅在切场景或改窗口大小时重绘一次！）
+    std::unique_ptr<Gdiplus::Bitmap> stageBackdropCache_;
+    int cachedBackdropScene_;
+    int cachedBackdropW_;
+    int cachedBackdropH_;
+
+    bool animTimerActive_;
     AppPage currentPage_;
     SettingsTab settingsTab_;
     float pageTransition_;
 
-    // 舞台轮播与小木屋推门动画状态
     float animTimeSec_;
     float carouselCurrentPos_;
     float carouselTargetPos_;
@@ -130,9 +148,9 @@ private:
     std::wstring activeTagFilter_;
     std::wstring selectedQuickTag_;
     int hoveredZoneId_;
-    bool syncingList_;
 
     std::vector<HitZone> hitZones_;
+    std::vector<ListRowData> listRows_;
 };
 
 } // namespace FocusFlow

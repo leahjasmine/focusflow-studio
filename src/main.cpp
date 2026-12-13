@@ -1,3 +1,4 @@
+#include "../include/AssetCache.h"
 #include "../include/Exceptions.h"
 #include "../include/MainWindow.h"
 #include "../include/StringUtils.h"
@@ -18,13 +19,12 @@
 
 namespace {
 
-std::string resolveDataDirectory() {
+std::wstring resolveExeBaseDirectory() {
     wchar_t exePath[MAX_PATH] = {0};
     GetModuleFileNameW(nullptr, exePath, MAX_PATH);
     std::wstring pathStr(exePath);
     size_t pos = pathStr.find_last_of(L"\\/");
-    std::wstring dir = (pos != std::wstring::npos) ? pathStr.substr(0, pos) : L".";
-    return FocusFlow::StringUtils::toUtf8(dir + L"\\data");
+    return (pos != std::wstring::npos) ? pathStr.substr(0, pos) : L".";
 }
 
 } // namespace
@@ -41,8 +41,11 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, LPSTR /*lpC
 
     int exitCode = 0;
     {
-        // main() 入口极简清晰，所有业务逻辑均解耦于各职责类中（满足实验要求 3）
-        FocusFlow::StudyRoomManager manager(resolveDataDirectory());
+        std::wstring baseDir = resolveExeBaseDirectory();
+        // 预加载手绘涂鸦 Logo 与画报插画素材至 32bppPARGB 内存缓存，保证运行期极速零卡顿
+        FocusFlow::AssetCache::instance().initialize(baseDir + L"\\assets");
+
+        FocusFlow::StudyRoomManager manager(FocusFlow::StringUtils::toUtf8(baseDir + L"\\data"));
         try {
             manager.initialize();
         } catch (const FocusFlow::FocusException& ex) {
@@ -59,6 +62,8 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, LPSTR /*lpC
         } else {
             exitCode = mainWin.messageLoop();
         }
+
+        FocusFlow::AssetCache::instance().shutdown();
     }
 
     Gdiplus::GdiplusShutdown(gdiplusToken);

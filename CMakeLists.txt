@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.15)
+﻿cmake_minimum_required(VERSION 3.15)
 project(FocusFlowStudio LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
@@ -9,6 +9,7 @@ include_directories(${CMAKE_SOURCE_DIR}/include)
 set(SOURCES
     src/StringUtils.cpp
     src/CollageArt.cpp
+    src/AssetCache.cpp
     src/StudyScenes.cpp
     src/StudyTasks.cpp
     src/PomodoroTimer.cpp
@@ -32,3 +33,4 @@ else()
 endif()
 
 target_link_libraries(FocusFlowStudio PRIVATE gdiplus comctl32 comdlg32 gdi32 user32 winmm)
+
