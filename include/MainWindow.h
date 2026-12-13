@@ -63,6 +63,7 @@ private:
     // 极速缓存与按需动画调度
     void ensureBackBuffer(HDC refDC, int w, int h);
     void rebuildStageBackdropCache(int w, int h);
+    void rebuildSettingsBackdropCache(int w, int h);
     void startAnimTimer();
     void stopAnimTimerIfSettled();
 
@@ -127,11 +128,16 @@ private:
     int bufW_;
     int bufH_;
 
-    // 预烘焙主舞台静态杂志背景图（仅在切场景或改窗口大小时重绘一次！）
+    // 预烘焙主舞台与设置中心静态底图（仅在切场景或改窗口大小时重绘一次！）
     std::unique_ptr<Gdiplus::Bitmap> stageBackdropCache_;
     int cachedBackdropScene_;
     int cachedBackdropW_;
     int cachedBackdropH_;
+
+    std::unique_ptr<Gdiplus::Bitmap> settingsBackdropCache_;
+    int cachedSettingsScene_;
+    int cachedSettingsW_;
+    int cachedSettingsH_;
 
     bool animTimerActive_;
     AppPage currentPage_;

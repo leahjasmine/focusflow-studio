@@ -66,12 +66,12 @@ void CollageArt::strokeRound(Gdiplus::Graphics& g, const Gdiplus::Pen& pen, cons
 // ==================== 苹果风质感 ====================
 
 void CollageArt::softShadow(Gdiplus::Graphics& g, const Gdiplus::RectF& rc, float radius, float spread, BYTE alpha) {
-    // 多层同心圆角矩形叠加，模拟 macOS 窗口那种又大又淡的弥散投影
-    const int layers = 7;
+    // 轻量 3 层同心圆角矩形叠加，保持 macOS 弥散投影质感同时避免 7 层路径光栅化卡顿
+    const int layers = 3;
     for (int i = layers; i >= 1; --i) {
         float k = static_cast<float>(i) / layers;
         float grow = spread * k;
-        BYTE a = static_cast<BYTE>(alpha * (1.0f - k) * 0.55f + 1);
+        BYTE a = static_cast<BYTE>(alpha * (1.0f - k * 0.72f) * 0.65f + 1);
         Gdiplus::SolidBrush br(Gdiplus::Color(a, 20, 20, 40));
         Gdiplus::RectF r(rc.X - grow * 0.6f, rc.Y - grow * 0.3f + spread * 0.35f,
                          rc.Width + grow * 1.2f, rc.Height + grow * 1.0f);
