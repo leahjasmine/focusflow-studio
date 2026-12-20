@@ -518,6 +518,15 @@ int MainWindow::messageLoop() {
             continue;
         }
         if (msg.message == WM_KEYDOWN) {
+            bool ctrlDown = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
+            if (ctrlDown && msg.wParam == 'S') {
+                onCommand(IDM_FILE_SAVE, 0);
+                continue;
+            }
+            if (ctrlDown && msg.wParam == 'E') {
+                actionExportCsv();
+                continue;
+            }
             if (msg.wParam == VK_ESCAPE && currentPage_ == AppPage::SettingsHub) {
                 navigateToPage(AppPage::HomeStage);
                 continue;
@@ -527,7 +536,12 @@ int MainWindow::messageLoop() {
                                settingsTab_);
                 continue;
             }
-            if (currentPage_ == AppPage::HomeStage) {
+            if (currentPage_ == AppPage::HomeStage && !ctrlDown) {
+                if (msg.wParam >= '1' && msg.wParam <= '6') {
+                    autoCarouselDemo_ = false;
+                    glideToScene(static_cast<int>(msg.wParam - '1'), 0);
+                    continue;
+                }
                 if (msg.wParam == VK_LEFT)  { autoCarouselDemo_ = false; glideToScene(manager_.getActiveSceneIndex() - 1, -1); continue; }
                 if (msg.wParam == VK_RIGHT) { autoCarouselDemo_ = false; glideToScene(manager_.getActiveSceneIndex() + 1,  1); continue; }
                 if (msg.wParam == VK_SPACE) {
