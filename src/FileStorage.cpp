@@ -269,6 +269,37 @@ void FileStorage::exportReportCsv(const std::string& csvPath,
     const unsigned char bom[] = {0xEF, 0xBB, 0xBF};
     fout.write(reinterpret_cast<const char*>(bom), 3);
 
+    int totalMinutes = 0;
+    int totalPoints  = 0;
+    int mathMins = 0, engMins = 0, polMins = 0, proMins = 0;
+    for (const auto& r : records) {
+        totalMinutes += r.durationMinutes;
+        totalPoints  += r.earnedPoints;
+        if (r.subjectTag.find(L"数学") != std::wstring::npos) mathMins += r.durationMinutes;
+        else if (r.subjectTag.find(L"英语") != std::wstring::npos) engMins += r.durationMinutes;
+        else if (r.subjectTag.find(L"政治") != std::wstring::npos) polMins += r.durationMinutes;
+        else if (r.subjectTag.find(L"专业") != std::wstring::npos) proMins += r.durationMinutes;
+    }
+    int finishedTasks = 0;
+    for (const auto& t : tasks) {
+        if (t && t->isFinished()) ++finishedTasks;
+    }
+
+    fout << "【零、考研专注总览汇总】\r\n";
+    fout << "报表生成时间,累计专注总分钟,折合小时分钟,累计打卡轮次,累计专注积分,已完成任务数/总任务数,数学累计(分),英语累计(分),政治累计(分),专业课累计(分)\r\n";
+    std::wstring hmStr = std::to_wstring(totalMinutes / 60) + L"小时" + std::to_wstring(totalMinutes % 60) + L"分";
+    std::wstring taskRatio = std::to_wstring(finishedTasks) + L"/" + std::to_wstring(tasks.size());
+    fout << csvCell(StringUtils::currentDateTimeString()) << ","
+         << totalMinutes << ","
+         << csvCell(hmStr) << ","
+         << records.size() << ","
+         << totalPoints << ","
+         << csvCell(taskRatio) << ","
+         << mathMins << ","
+         << engMins << ","
+         << polMins << ","
+         << proMins << "\r\n\r\n";
+
     fout << "【一、考研学习任务进度清单】\r\n";
     fout << "任务ID,任务类型,科目#标签,任务内容,已完成番茄,目标番茄,累计分钟,状态,多态进度摘要\r\n";
     for (const auto& t : tasks) {
