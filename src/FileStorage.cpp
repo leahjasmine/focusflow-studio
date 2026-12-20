@@ -6,6 +6,28 @@
 
 namespace FocusFlow {
 
+namespace {
+
+// Windows MSVC 的 fstream(const char*) 默认按系统 ANSI(GBK) 解码路径，
+// 当 exe 放在包含中文的目录（如 D:\桌面\）时必须传入 UTF-16 宽字符路径！
+std::ofstream openOutFile(const std::string& utf8Path, std::ios_base::openmode mode) {
+#ifdef _MSC_VER
+    return std::ofstream(StringUtils::toWide(utf8Path).c_str(), mode);
+#else
+    return std::ofstream(utf8Path.c_str(), mode);
+#endif
+}
+
+std::ifstream openInFile(const std::string& utf8Path, std::ios_base::openmode mode) {
+#ifdef _MSC_VER
+    return std::ifstream(StringUtils::toWide(utf8Path).c_str(), mode);
+#else
+    return std::ifstream(utf8Path.c_str(), mode);
+#endif
+}
+
+} // namespace
+
 bool FileStorage::fileExists(const std::string& path) {
     std::wstring wp = StringUtils::toWide(path);
     DWORD attr = GetFileAttributesW(wp.c_str());
@@ -25,7 +47,7 @@ void FileStorage::ensureParentDir(const std::string& path) {
 void FileStorage::saveTasks(const std::string& path,
                             const std::vector<std::unique_ptr<StudyTask>>& tasks) {
     ensureParentDir(path);
-    std::ofstream fout(path.c_str(), std::ios::out | std::ios::trunc | std::ios::binary);
+    std::ofstream fout = openOutFile(path, std::ios::out | std::ios::trunc | std::ios::binary);
     if (!fout.is_open()) {
         throw FileStorageException("无法打开任务存档文件进行写入: " + path);
     }
@@ -50,7 +72,7 @@ void FileStorage::saveTasks(const std::string& path,
 }
 
 std::vector<std::unique_ptr<StudyTask>> FileStorage::loadTasks(const std::string& path) {
-    std::ifstream fin(path.c_str(), std::ios::in | std::ios::binary);
+    std::ifstream fin = openInFile(path, std::ios::in | std::ios::binary);
     if (!fin.is_open()) {
         throw FileStorageException("无法打开学习任务数据文件（文件不存在或路径错误）: " + path);
     }
@@ -107,7 +129,7 @@ std::vector<std::unique_ptr<StudyTask>> FileStorage::loadTasks(const std::string
 void FileStorage::saveHistory(const std::string& path,
                               const std::vector<FocusSessionRecord>& records) {
     ensureParentDir(path);
-    std::ofstream fout(path.c_str(), std::ios::out | std::ios::trunc | std::ios::binary);
+    std::ofstream fout = openOutFile(path, std::ios::out | std::ios::trunc | std::ios::binary);
     if (!fout.is_open()) {
         throw FileStorageException("无法写入专注打卡历史文件: " + path);
     }
@@ -124,7 +146,7 @@ void FileStorage::saveHistory(const std::string& path,
 }
 
 std::vector<FocusSessionRecord> FileStorage::loadHistory(const std::string& path) {
-    std::ifstream fin(path.c_str(), std::ios::in | std::ios::binary);
+    std::ifstream fin = openInFile(path, std::ios::in | std::ios::binary);
     if (!fin.is_open()) {
         throw FileStorageException("无法打开专注历史流水文件: " + path);
     }
@@ -151,7 +173,7 @@ std::vector<FocusSessionRecord> FileStorage::loadHistory(const std::string& path
 
 void FileStorage::saveConfig(const std::string& path, const UserRoomConfig& cfg) {
     ensureParentDir(path);
-    std::ofstream fout(path.c_str(), std::ios::out | std::ios::trunc | std::ios::binary);
+    std::ofstream fout = openOutFile(path, std::ios::out | std::ios::trunc | std::ios::binary);
     if (!fout.is_open()) return;
 
     fout << cfg.activeSceneIndex << "|"
@@ -163,7 +185,7 @@ void FileStorage::saveConfig(const std::string& path, const UserRoomConfig& cfg)
 
 UserRoomConfig FileStorage::loadConfig(const std::string& path) {
     UserRoomConfig cfg;
-    std::ifstream fin(path.c_str(), std::ios::in | std::ios::binary);
+    std::ifstream fin = openInFile(path, std::ios::in | std::ios::binary);
     if (!fin.is_open()) return cfg;
 
     std::string line;
@@ -185,7 +207,7 @@ UserRoomConfig FileStorage::loadConfig(const std::string& path) {
 void FileStorage::savePlaylist(const std::string& path,
                                const std::vector<MusicTrack>& tracks) {
     ensureParentDir(path);
-    std::ofstream fout(path.c_str(), std::ios::out | std::ios::trunc | std::ios::binary);
+    std::ofstream fout = openOutFile(path, std::ios::out | std::ios::trunc | std::ios::binary);
     if (!fout.is_open()) return;
 
     fout << "# FOCUSFLOW_PLAYLIST_V1\n";
@@ -199,7 +221,7 @@ void FileStorage::savePlaylist(const std::string& path,
 
 std::vector<MusicTrack> FileStorage::loadPlaylist(const std::string& path) {
     std::vector<MusicTrack> list;
-    std::ifstream fin(path.c_str(), std::ios::in | std::ios::binary);
+    std::ifstream fin = openInFile(path, std::ios::in | std::ios::binary);
     if (!fin.is_open()) return list;
 
     std::string line;
@@ -239,7 +261,7 @@ void FileStorage::exportReportCsv(const std::string& csvPath,
                                   const std::vector<std::unique_ptr<StudyTask>>& tasks,
                                   const std::vector<FocusSessionRecord>& records) {
     ensureParentDir(csvPath);
-    std::ofstream fout(csvPath.c_str(), std::ios::out | std::ios::trunc | std::ios::binary);
+    std::ofstream fout = openOutFile(csvPath, std::ios::out | std::ios::trunc | std::ios::binary);
     if (!fout.is_open()) {
         throw FileStorageException("无法创建或导出 CSV 考研专注报表（可能被 Excel 占用）: " + csvPath);
     }
