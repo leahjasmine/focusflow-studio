@@ -1,4 +1,5 @@
 #include "../include/InputDialog.h"
+#include "../include/CollageArt.h"
 
 namespace FocusFlow {
 
@@ -35,9 +36,10 @@ InputDialog::InputDialog(HWND parent,
       hBgBrush_(CreateSolidBrush(RGB(255, 255, 255))),
       confirmed_(false),
       closed_(false) {
-    hFont_ = CreateFontW(-14, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+    hFont_ = CreateFontW(-15, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
                          DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-                         CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Microsoft YaHei UI");
+                         CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS,
+                         CollageArt::gdiFontName(CollageArt::FontRole::Editorial));
 }
 
 InputDialog::~InputDialog() {

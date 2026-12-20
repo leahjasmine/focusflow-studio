@@ -23,6 +23,35 @@ bool familyAvailable(const wchar_t* name) {
     return ff.GetLastStatus() == Gdiplus::Ok && ff.IsAvailable();
 }
 
+std::unique_ptr<Gdiplus::PrivateFontCollection> g_pfc;
+std::vector<HANDLE> g_gdiFontHandles;
+bool g_hasSmiley  = false;
+bool g_hasKuaiLe  = false;
+bool g_hasXiaoWei = false;
+
+bool loadEmbeddedOrDiskFont(UINT resId, const std::wstring& diskPath) {
+    HRSRC hr = FindResourceW(nullptr, MAKEINTRESOURCEW(resId), RT_RCDATA);
+    if (hr) {
+        HGLOBAL hg = LoadResource(nullptr, hr);
+        DWORD sz   = SizeofResource(nullptr, hr);
+        const void* ptr = hg ? LockResource(hg) : nullptr;
+        if (ptr && sz > 0 && g_pfc) {
+            g_pfc->AddMemoryFont(ptr, static_cast<INT>(sz));
+            DWORD nFonts = 0;
+            HANDLE h = AddFontMemResourceEx(const_cast<void*>(ptr), sz, nullptr, &nFonts);
+            if (h) g_gdiFontHandles.push_back(h);
+            return true;
+        }
+    }
+    DWORD attr = GetFileAttributesW(diskPath.c_str());
+    if (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY) && g_pfc) {
+        g_pfc->AddFontFile(diskPath.c_str());
+        AddFontResourceExW(diskPath.c_str(), FR_PRIVATE, 0);
+        return true;
+    }
+    return false;
+}
+
 Gdiplus::PointF rotatePt(const Gdiplus::PointF& p, const Gdiplus::PointF& c, float deg) {
     float rad = deg * kPi / 180.0f;
     float cs = std::cos(rad);
@@ -114,7 +143,42 @@ void CollageArt::iosSwitch(Gdiplus::Graphics& g, const Gdiplus::RectF& rc, float
     g.FillEllipse(&knob, x, rc.Y + pad, d, d);
 }
 
-// ==================== 字体回退 ====================
+// ==================== 字体回退与 Pinterest 开源中文字体 ====================
+
+void CollageArt::initFonts(const std::wstring& exeDir) {
+    shutdownFonts();
+    g_pfc = std::make_unique<Gdiplus::PrivateFontCollection>();
+
+    loadEmbeddedOrDiskFont(101, exeDir + L"\\fonts\\SmileySans-Oblique.ttf");
+    loadEmbeddedOrDiskFont(102, exeDir + L"\\fonts\\ZCOOLKuaiLe-Regular.ttf");
+    loadEmbeddedOrDiskFont(103, exeDir + L"\\fonts\\ZCOOLXiaoWei-Regular.ttf");
+
+    INT count = g_pfc->GetFamilyCount();
+    if (count > 0) {
+        std::vector<Gdiplus::FontFamily> fams(static_cast<size_t>(count));
+        INT found = 0;
+        if (g_pfc->GetFamilies(count, fams.data(), &found) == Gdiplus::Ok) {
+            wchar_t fname[LF_FACESIZE] = {0};
+            for (INT i = 0; i < found; ++i) {
+                if (fams[static_cast<size_t>(i)].GetFamilyName(fname) == Gdiplus::Ok) {
+                    std::wstring name(fname);
+                    if (name.find(L"Smiley Sans") != std::wstring::npos) g_hasSmiley = true;
+                    else if (name.find(L"KuaiLe") != std::wstring::npos) g_hasKuaiLe = true;
+                    else if (name.find(L"XiaoWei") != std::wstring::npos) g_hasXiaoWei = true;
+                }
+            }
+        }
+    }
+}
+
+void CollageArt::shutdownFonts() {
+    for (HANDLE h : g_gdiFontHandles) {
+        if (h) RemoveFontMemResourceEx(h);
+    }
+    g_gdiFontHandles.clear();
+    g_pfc.reset();
+    g_hasSmiley = g_hasKuaiLe = g_hasXiaoWei = false;
+}
 
 const wchar_t* CollageArt::bubbleFamily() {
     static const wchar_t* chosen = nullptr;
@@ -140,23 +204,61 @@ const wchar_t* CollageArt::displayFamily() {
     return chosen;
 }
 
-const wchar_t* CollageArt::cjkFamily() {
-    static const wchar_t* chosen = nullptr;
-    if (!chosen) {
-        const wchar_t* candidates[] = {L"Microsoft YaHei UI", L"Microsoft YaHei", L"SimHei"};
-        chosen = L"Arial";
-        for (const wchar_t* c : candidates) {
-            if (familyAvailable(c)) { chosen = c; break; }
+const wchar_t* CollageArt::cjkFamily(FontRole role) {
+    if (role == FontRole::Poster) {
+        if (g_hasSmiley) return L"Smiley Sans Oblique";
+        static const wchar_t* posterFallback = nullptr;
+        if (!posterFallback) {
+            const wchar_t* cands[] = {L"Source Han Serif SC Heavy", L"Noto Sans SC Black", L"STHupo", L"Noto Sans SC", L"YouYuan"};
+            posterFallback = L"Microsoft YaHei UI";
+            for (const wchar_t* c : cands) { if (familyAvailable(c)) { posterFallback = c; break; } }
         }
+        return posterFallback;
     }
-    return chosen;
+    if (role == FontRole::Sticker) {
+        if (g_hasKuaiLe) return L"ZCOOL KuaiLe";
+        static const wchar_t* stickerFallback = nullptr;
+        if (!stickerFallback) {
+            const wchar_t* cands[] = {L"STHupo", L"YouYuan", L"Source Han Serif SC Heavy", L"Noto Sans SC"};
+            stickerFallback = L"Microsoft YaHei UI";
+            for (const wchar_t* c : cands) { if (familyAvailable(c)) { stickerFallback = c; break; } }
+        }
+        return stickerFallback;
+    }
+    if (g_hasXiaoWei) return L"ZCOOL XiaoWei";
+    static const wchar_t* editorialFallback = nullptr;
+    if (!editorialFallback) {
+        const wchar_t* cands[] = {L"Noto Serif SC SemiBold", L"Noto Serif SC", L"STZhongsong", L"SimSun"};
+        editorialFallback = L"Microsoft YaHei UI";
+        for (const wchar_t* c : cands) { if (familyAvailable(c)) { editorialFallback = c; break; } }
+    }
+    return editorialFallback;
+}
+
+const Gdiplus::FontCollection* CollageArt::cjkCollection(FontRole role) {
+    if (role == FontRole::Poster && g_hasSmiley) return g_pfc.get();
+    if (role == FontRole::Sticker && g_hasKuaiLe) return g_pfc.get();
+    if (role == FontRole::Editorial && g_hasXiaoWei) return g_pfc.get();
+    return nullptr;
+}
+
+std::unique_ptr<Gdiplus::Font> CollageArt::createCjkFont(FontRole role, float px, int style) {
+    return std::make_unique<Gdiplus::Font>(cjkFamily(role), px, style, Gdiplus::UnitPixel, cjkCollection(role));
+}
+
+const wchar_t* CollageArt::gdiFontName(FontRole role) {
+    return cjkFamily(role);
 }
 
 // ==================== 美式拼贴元素 ====================
 
-Gdiplus::RectF CollageArt::bubbleTextBounds(const std::wstring& text, const wchar_t* family, int style, float emSize) {
+static Gdiplus::RectF bubbleTextBoundsInternal(const std::wstring& text,
+                                               const wchar_t* family,
+                                               int style,
+                                               float emSize,
+                                               const Gdiplus::FontCollection* fontColl) {
     Gdiplus::GraphicsPath path;
-    Gdiplus::FontFamily ff(family);
+    Gdiplus::FontFamily ff(family, fontColl);
     Gdiplus::StringFormat fmt;
     path.AddString(text.c_str(), -1, &ff, style, emSize, Gdiplus::PointF(0.0f, 0.0f), &fmt);
     Gdiplus::RectF b;
@@ -164,15 +266,19 @@ Gdiplus::RectF CollageArt::bubbleTextBounds(const std::wstring& text, const wcha
     return b;
 }
 
+Gdiplus::RectF CollageArt::bubbleTextBounds(const std::wstring& text, const wchar_t* family, int style, float emSize) {
+    return bubbleTextBoundsInternal(text, family, style, emSize, nullptr);
+}
+
 void CollageArt::bubbleText(Gdiplus::Graphics& g, const std::wstring& text, const wchar_t* family, int style,
                             float emSize, const Gdiplus::PointF& center, float angleDeg,
                             const Gdiplus::Color& fill, const Gdiplus::Color& outline, float outlineW,
                             const Gdiplus::Color& shadow, const Gdiplus::PointF& shadowOffset,
-                            float maxWidth) {
+                            float maxWidth, const Gdiplus::FontCollection* fontColl) {
     if (text.empty()) return;
     float size = emSize;
     if (maxWidth > 1.0f) {
-        Gdiplus::RectF b0 = bubbleTextBounds(text, family, style, emSize);
+        Gdiplus::RectF b0 = bubbleTextBoundsInternal(text, family, style, emSize, fontColl);
         float need = b0.Width + outlineW * 2.0f;
         if (need > maxWidth && need > 1.0f) {
             size = emSize * (maxWidth / need);
@@ -180,7 +286,7 @@ void CollageArt::bubbleText(Gdiplus::Graphics& g, const std::wstring& text, cons
     }
 
     Gdiplus::GraphicsPath path;
-    Gdiplus::FontFamily ff(family);
+    Gdiplus::FontFamily ff(family, fontColl);
     Gdiplus::StringFormat fmt;
     path.AddString(text.c_str(), -1, &ff, style, size, Gdiplus::PointF(0.0f, 0.0f), &fmt);
     Gdiplus::RectF b;
@@ -401,11 +507,11 @@ void CollageArt::labelSticker(Gdiplus::Graphics& g, const Gdiplus::PointF& c, co
     Gdiplus::GraphicsState st = g.Save();
     g.TranslateTransform(c.X, c.Y);
     g.RotateTransform(angleDeg);
-    Gdiplus::Font f(cjkFamily(), fontPx, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    auto f = createCjkFont(FontRole::Sticker, fontPx + 1.0f, Gdiplus::FontStyleRegular);
     Gdiplus::RectF m;
-    g.MeasureString(text.c_str(), -1, &f, Gdiplus::PointF(0.0f, 0.0f), &m);
-    float w = m.Width + fontPx * 0.9f;
-    float h = fontPx * 1.75f;
+    g.MeasureString(text.c_str(), -1, f.get(), Gdiplus::PointF(0.0f, 0.0f), &m);
+    float w = m.Width + fontPx * 0.95f;
+    float h = fontPx * 1.85f;
     Gdiplus::RectF rc(-w * 0.5f, -h * 0.5f, w, h);
     Gdiplus::SolidBrush sh(Dopamine::Ink(230));
     fillRound(g, sh, Gdiplus::RectF(rc.X + 2.0f, rc.Y + 2.5f, rc.Width, rc.Height), h * 0.32f);
@@ -417,7 +523,7 @@ void CollageArt::labelSticker(Gdiplus::Graphics& g, const Gdiplus::PointF& c, co
     Gdiplus::StringFormat fmt;
     fmt.SetAlignment(Gdiplus::StringAlignmentCenter);
     fmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-    g.DrawString(text.c_str(), -1, &f, rc, &fmt, &tb);
+    g.DrawString(text.c_str(), -1, f.get(), rc, &fmt, &tb);
     g.Restore(st);
 }
 

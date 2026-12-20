@@ -50,12 +50,12 @@ void drawBadgeCnSubtitle(Gdiplus::Graphics& g,
     Gdiplus::SolidBrush pillBg(Gdiplus::Color(235, 255, 255, 255));
     CollageArt::fillRound(g, pillBg, pill, 8.0f);
 
-    Gdiplus::Font f(CollageArt::cjkFamily(), 10.0f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    auto f = CollageArt::createCjkFont(CollageArt::FontRole::Sticker, 11.0f, Gdiplus::FontStyleRegular);
     Gdiplus::SolidBrush ink(Dopamine::Ink());
     Gdiplus::StringFormat fmt;
     fmt.SetAlignment(Gdiplus::StringAlignmentCenter);
     fmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-    g.DrawString(cnName.c_str(), -1, &f, pill, &fmt, &ink);
+    g.DrawString(cnName.c_str(), -1, f.get(), pill, &fmt, &ink);
 }
 
 void drawMiniVinyl(Gdiplus::Graphics& g, float cx, float cy, float r, const Gdiplus::Color& centerCol) {
@@ -185,8 +185,9 @@ void ExamDeskScene::renderHeroTotem(Gdiplus::Graphics& g,
                              Dopamine::Lime(), Dopamine::Ink(), 11.0f);
     CollageArt::labelSticker(g, Gdiplus::PointF(75.0f, -46.0f), L"肖四全背", 8.0f,
                              Dopamine::Sky(), Dopamine::Ink(), 11.0f);
-    CollageArt::labelSticker(g, Gdiplus::PointF(-20.0f, 82.0f), L"一战成硕 ★", 2.0f,
+    CollageArt::labelSticker(g, Gdiplus::PointF(-24.0f, 82.0f), L"一战成硕", 2.0f,
                              Dopamine::Sunny(), Dopamine::Ink(), 11.5f);
+    CollageArt::sparkle(g, Gdiplus::PointF(26.0f, 82.0f), 8.0f, Dopamine::Tomato());
 
     g.Restore(st);
 }
@@ -916,7 +917,7 @@ void MaydayCabinScene::renderHeroTotem(Gdiplus::Graphics& g,
                                  Dopamine::Sunny(), Dopamine::Ink(), 11.0f);
     } else if (openEase > 0.85f) {
         CollageArt::labelSticker(g, Gdiplus::PointF(0.0f, 125.0f),
-                                 musicPlaying ? L"♪ MojoFamily 音乐派对进行中 · 点击门框可掩门" : L"已进入音乐小木屋 · 点击下方播放音乐",
+                                 musicPlaying ? L"MojoFamily 音乐派对进行中 · 点击门框可掩门" : L"已进入音乐小木屋 · 点击下方播放音乐",
                                  0.0f, Dopamine::Lime(), Dopamine::Ink(), 10.5f);
     }
 

@@ -5,6 +5,7 @@ Release/
 .vs/
 *.obj
 *.o
+*.res
 *.pdb
 *.ilk
 *.exe

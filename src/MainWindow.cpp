@@ -108,9 +108,10 @@ void drawDopamineStickerBtn(Gdiplus::Graphics& g,
                             const std::wstring& label,
                             const Gdiplus::Color& fillCol,
                             const Gdiplus::Color& textCol,
-                            float fontPx = 12.0f,
+                            float fontPx = 12.5f,
                             float radius = 10.0f,
-                            float shadowOff = 2.6f) {
+                            float shadowOff = 2.6f,
+                            CollageArt::FontRole role = CollageArt::FontRole::Poster) {
     if (shadowOff > 0.2f) {
         Gdiplus::SolidBrush sh(Dopamine::Ink());
         CollageArt::fillRound(g, sh,
@@ -122,13 +123,13 @@ void drawDopamineStickerBtn(Gdiplus::Graphics& g,
     Gdiplus::Pen border(Dopamine::Ink(), 1.8f);
     CollageArt::strokeRound(g, border, rc, radius);
 
-    Gdiplus::Font f(CollageArt::cjkFamily(), fontPx, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    auto f = CollageArt::createCjkFont(role, fontPx, Gdiplus::FontStyleRegular);
     Gdiplus::SolidBrush fg(textCol);
     Gdiplus::StringFormat fmt;
     fmt.SetAlignment(Gdiplus::StringAlignmentCenter);
     fmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
     fmt.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-    g.DrawString(label.c_str(), -1, &f, rc, &fmt, &fg);
+    g.DrawString(label.c_str(), -1, f.get(), rc, &fmt, &fg);
 }
 
 void drawDopamineStickerCard(Gdiplus::Graphics& g,
@@ -185,12 +186,14 @@ MainWindow::MainWindow(StudyRoomManager& manager)
       activeTagFilter_(L""),
       selectedQuickTag_(L"#考研数学"),
       hoveredZoneId_(-1) {
-    hFontUi_ = CreateFontW(-13, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
+    hFontUi_ = CreateFontW(-14, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
                            DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-                           CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Microsoft YaHei UI");
-    hFontEdit_ = CreateFontW(-14, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                           CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS,
+                           CollageArt::gdiFontName(CollageArt::FontRole::Poster));
+    hFontEdit_ = CreateFontW(-15, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
                              DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-                             CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Microsoft YaHei UI");
+                             CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS,
+                             CollageArt::gdiFontName(CollageArt::FontRole::Editorial));
 
     auto savedTracks = manager_.loadMusicPlaylist();
     if (!savedTracks.empty()) {
@@ -362,10 +365,10 @@ void MainWindow::rebuildSettingsBackdropCache(int w, int h) {
                            Dopamine::Cobalt(), Gdiplus::Color(255, 255, 255, 255), 3.6f,
                            Dopamine::Ink(), Gdiplus::PointF(2.0f, 2.5f));
 
-    Gdiplus::Font badgeF(CollageArt::cjkFamily(), 11.5f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    auto badgeF = CollageArt::createCjkFont(CollageArt::FontRole::Sticker, 14.5f, Gdiplus::FontStyleRegular);
     Gdiplus::SolidBrush grayBr(Dopamine::AppleGray());
-    g.DrawString(L"多巴胺控制中心", -1, &badgeF,
-                 Gdiplus::PointF(sheetRc.X + 298.0f, 44.0f), &grayBr);
+    g.DrawString(L"多巴胺控制中心", -1, badgeF.get(),
+                 Gdiplus::PointF(sheetRc.X + 298.0f, 43.0f), &grayBr);
 }
 
 void MainWindow::startAnimTimer() {
@@ -526,9 +529,9 @@ void MainWindow::initControls(HWND hwnd) {
         reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_QUICK_TASK_EDIT)), hInst, nullptr);
     SendMessageW(edtQuickTask_, WM_SETFONT, reinterpret_cast<WPARAM>(hFontEdit_), TRUE);
     SendMessageW(edtQuickTask_, 0x1501 /* EM_SETCUEBANNER */, TRUE,
-                 reinterpret_cast<LPARAM>(L"✎ 在手账本写下今日考研任务，按回车立即记入（如：刷数一真题 / 背单词150个）..."));
+                 reinterpret_cast<LPARAM>(L"在这里写下今日考研任务，按回车立即记入（如：刷数一真题 / 背单词150个）..."));
 
-    // 2. 原生自绘版画印章按钮 (BUTTON + BS_OWNERDRAW，无任何塑料圆角或老式灰框)
+    // 2. 原生自绘多巴胺贴纸按钮 (BUTTON + BS_OWNERDRAW)
     auto makeZineBtn = [&](const wchar_t* label, int id) -> HWND {
         HWND b = CreateWindowExW(
             0, L"BUTTON", label,
@@ -540,7 +543,7 @@ void MainWindow::initControls(HWND hwnd) {
     };
 
     btnAddTask_     = makeZineBtn(L"＋ 记入手账",     IDC_BTN_ADD_TASK);
-    btnDoneTask_    = makeZineBtn(L"✓ 盖章完成",      IDC_BTN_DONE_TASK);
+    btnDoneTask_    = makeZineBtn(L"盖章完成",        IDC_BTN_DONE_TASK);
     btnDelTask_     = makeZineBtn(L"× 划掉任务",      IDC_BTN_DEL_TASK);
     btnExtraAction_ = makeZineBtn(L"＋ 导入本地MP3", IDC_BTN_EXTRA_ACTION);
 
@@ -854,8 +857,8 @@ void MainWindow::drawFullImmersiveHome(Gdiplus::Graphics& g, int w, int h, float
     Gdiplus::StringFormat centerFmt;
     centerFmt.SetAlignment(Gdiplus::StringAlignmentCenter);
     centerFmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-    Gdiplus::Font bold12(CollageArt::cjkFamily(), 12.0f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    Gdiplus::Font bold11(CollageArt::cjkFamily(), 11.5f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    auto poster13 = CollageArt::createCjkFont(CollageArt::FontRole::Poster, 13.0f, Gdiplus::FontStyleRegular);
+    auto poster12 = CollageArt::createCjkFont(CollageArt::FontRole::Poster, 12.0f, Gdiplus::FontStyleRegular);
     Gdiplus::SolidBrush inkBr(Dopamine::Ink());
     Gdiplus::SolidBrush whiteBr(Gdiplus::Color(255, 255, 255, 255));
 
@@ -867,7 +870,7 @@ void MainWindow::drawFullImmersiveHome(Gdiplus::Graphics& g, int w, int h, float
                      Gdiplus::RectF(leftStatPill.X + 12.0f, leftStatPill.Y + 8.0f, 20.0f, 20.0f),
                      Dopamine::Tomato(), 2.0f);
     std::wstring tomCount = std::to_wstring(manager_.getConfig().totalPomodoroCount) + L" 番茄";
-    g.DrawString(tomCount.c_str(), -1, &bold12,
+    g.DrawString(tomCount.c_str(), -1, poster13.get(),
                  Gdiplus::RectF(leftStatPill.X + 30.0f, leftStatPill.Y, leftStatPill.Width - 36.0f, leftStatPill.Height),
                  &centerFmt, &inkBr);
 
@@ -878,7 +881,7 @@ void MainWindow::drawFullImmersiveHome(Gdiplus::Graphics& g, int w, int h, float
     CollageArt::fillRound(g, rainBg, rainPill, 18.0f);
     CollageArt::icon(g, rainOn ? CollageArt::Icon::Speaker : CollageArt::Icon::SpeakerMute,
                      Gdiplus::RectF(rainPill.X + 12.0f, rainPill.Y + 9.0f, 18.0f, 18.0f), Dopamine::Ink(), 2.0f);
-    g.DrawString(rainOn ? L"雨声开启" : L"雨声静音", -1, &bold11,
+    g.DrawString(rainOn ? L"雨声开启" : L"雨声静音", -1, poster12.get(),
                  Gdiplus::RectF(rainPill.X + 28.0f, rainPill.Y, rainPill.Width - 32.0f, rainPill.Height),
                  &centerFmt, &inkBr);
 
@@ -891,11 +894,11 @@ void MainWindow::drawFullImmersiveHome(Gdiplus::Graphics& g, int w, int h, float
     CollageArt::fillRound(g, glassPill, examPill, 18.0f);
     CollageArt::icon(g, CollageArt::Icon::Calendar,
                      Gdiplus::RectF(examPill.X + 14.0f, examPill.Y + 9.0f, 18.0f, 18.0f), Dopamine::Tomato(), 2.0f);
-    g.DrawString(examStr.c_str(), -1, &bold11,
+    g.DrawString(examStr.c_str(), -1, poster12.get(),
                  Gdiplus::RectF(examPill.X + 30.0f, examPill.Y, examPill.Width - 38.0f, examPill.Height),
                  &centerFmt, &inkBr);
 
-    // 右上角入口：「任务与设置 ›」进入 Ins 手账杂志设置页
+    // 右上角入口：「任务与设置 ›」进入多巴胺控制中心
     Gdiplus::RectF settingsEntryBtn(cardRc.GetRight() - 186.0f, cardRc.Y + 16.0f, 164.0f, 40.0f);
     if (currentPage_ == AppPage::HomeStage) hitZones_.push_back({ZONE_HOME_OPEN_SETTINGS, settingsEntryBtn});
     bool hovSet = (hoveredZoneId_ == ZONE_HOME_OPEN_SETTINGS);
@@ -908,7 +911,7 @@ void MainWindow::drawFullImmersiveHome(Gdiplus::Graphics& g, int w, int h, float
     CollageArt::icon(g, CollageArt::Icon::List,
                      Gdiplus::RectF(settingsEntryBtn.X + 14.0f, settingsEntryBtn.Y + 11.0f, 18.0f, 18.0f),
                      Dopamine::Ink(), 2.1f);
-    g.DrawString(L"任务与设置  ›", -1, &bold12,
+    g.DrawString(L"任务与设置  ›", -1, poster13.get(),
                  Gdiplus::RectF(settingsEntryBtn.X + 30.0f, settingsEntryBtn.Y, settingsEntryBtn.Width - 36.0f, settingsEntryBtn.Height),
                  &centerFmt, &inkBr);
 
@@ -1012,19 +1015,25 @@ void MainWindow::drawHomeStudyDock(Gdiplus::Graphics& g,
 
     const StudyTask* curTask = manager_.findTaskById(manager_.getSelectedTaskId());
     std::wstring taskText = curTask
-        ? (curTask->getSubjectTag() + L" · " + curTask->getTitle() + L"  ›")
-        : L"点击此处选择或新建考研冲刺任务  ›";
+        ? (curTask->getSubjectTag() + L" / " + curTask->getTitle())
+        : L"点击此处选择或新建考研冲刺任务";
+    std::replace(taskText.begin(), taskText.end(), L'·', L'—');
     Gdiplus::RectF taskJumpRc(dockRc.X + 188.0f, dockRc.Y + 12.0f, dockRc.Width - 360.0f, 26.0f);
     if (currentPage_ == AppPage::HomeStage) hitZones_.push_back({ZONE_STAGE_TASK_JUMP, taskJumpRc});
 
-    Gdiplus::Font titleFont(CollageArt::cjkFamily(), 12.5f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    g.DrawString(taskText.c_str(), -1, &titleFont, taskJumpRc, &noWrap, &inkBr);
+    auto titleFont = CollageArt::createCjkFont(CollageArt::FontRole::Editorial, 14.0f, Gdiplus::FontStyleRegular);
+    g.DrawString(taskText.c_str(), -1, titleFont.get(),
+                 Gdiplus::RectF(taskJumpRc.X, taskJumpRc.Y, taskJumpRc.Width - 18.0f, taskJumpRc.Height),
+                 &noWrap, &inkBr);
+    CollageArt::icon(g, CollageArt::Icon::ChevronRight,
+                     Gdiplus::RectF(taskJumpRc.GetRight() - 16.0f, taskJumpRc.Y + 4.0f, 13.0f, 13.0f),
+                     Dopamine::Ink(), 1.8f);
 
     std::wstring subLine = manager_.getTimer().getPhaseLabel() + L" · " +
                            manager_.getActiveScene().getSceneName() + L" 加成 ×" +
                            std::to_wstring(manager_.getActiveScene().getFocusScoreMultiplier()).substr(0, 4);
-    Gdiplus::Font subFont(CollageArt::cjkFamily(), 11.0f, Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    g.DrawString(subLine.c_str(), -1, &subFont,
+    auto subFont = CollageArt::createCjkFont(CollageArt::FontRole::Poster, 12.0f, Gdiplus::FontStyleRegular);
+    g.DrawString(subLine.c_str(), -1, subFont.get(),
                  Gdiplus::RectF(dockRc.X + 188.0f, dockRc.Y + 38.0f, dockRc.Width - 360.0f, 18.0f),
                  &noWrap, &grayBr);
 
@@ -1032,14 +1041,14 @@ void MainWindow::drawHomeStudyDock(Gdiplus::Graphics& g,
     const int qMins[3] = {25, 50, 90};
     const int qZones[3] = {ZONE_STAGE_QUICK_25, ZONE_STAGE_QUICK_50, ZONE_STAGE_QUICK_90};
     const wchar_t* qLabels[3] = {L"25m", L"50m", L"90m"};
-    Gdiplus::Font tinyBold(CollageArt::cjkFamily(), 10.5f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    auto tinyBold = CollageArt::createCjkFont(CollageArt::FontRole::Poster, 11.5f, Gdiplus::FontStyleRegular);
     for (int i = 0; i < 3; ++i) {
         Gdiplus::RectF qRc(dockRc.GetRight() - 160.0f + i * 48.0f, dockRc.Y + 15.0f, 44.0f, 24.0f);
         if (currentPage_ == AppPage::HomeStage) hitZones_.push_back({qZones[i], qRc});
         bool act = (curDur == qMins[i]);
         Gdiplus::SolidBrush qBg(act ? Dopamine::Ink() : Gdiplus::Color(255, 236, 236, 242));
         CollageArt::fillRound(g, qBg, qRc, 12.0f);
-        g.DrawString(qLabels[i], -1, &tinyBold, qRc, &centerFmt, act ? &whiteBr : &inkBr);
+        g.DrawString(qLabels[i], -1, tinyBold.get(), qRc, &centerFmt, act ? &whiteBr : &inkBr);
     }
 
     Gdiplus::RectF trackRc(dockRc.X + 22.0f, dockRc.Y + 62.0f, dockRc.Width - 44.0f, 6.0f);
@@ -1068,19 +1077,29 @@ void MainWindow::drawHomeStudyDock(Gdiplus::Graphics& g,
     bool running = manager_.getTimer().isRunning();
     Gdiplus::SolidBrush playBg(running ? Dopamine::Tomato() : Dopamine::Cobalt());
     CollageArt::fillRound(g, playBg, bPlay, 14.5f);
-    Gdiplus::Font btnFont(CollageArt::cjkFamily(), 11.5f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    g.DrawString(running ? L"❚❚ 暂停专注" : L"▶ 开始专注", -1, &btnFont, bPlay, &centerFmt, &whiteBr);
+    auto btnFont = CollageArt::createCjkFont(CollageArt::FontRole::Poster, 12.5f, Gdiplus::FontStyleRegular);
+    CollageArt::icon(g, running ? CollageArt::Icon::Pause : CollageArt::Icon::Play,
+                     Gdiplus::RectF(bPlay.X + 24.0f, bPlay.Y + 7.5f, 14.0f, 14.0f),
+                     Gdiplus::Color(255, 255, 255, 255), 2.0f);
+    g.DrawString(running ? L"暂停专注" : L"开始专注", -1, btnFont.get(),
+                 Gdiplus::RectF(bPlay.X + 16.0f, bPlay.Y, bPlay.Width - 16.0f, bPlay.Height),
+                 &centerFmt, &whiteBr);
 
     Gdiplus::SolidBrush softGray(Gdiplus::Color(255, 238, 238, 243));
     CollageArt::fillRound(g, softGray, bFin, 14.5f);
-    g.DrawString(L"✓ 完成本轮打卡", -1, &btnFont, bFin, &centerFmt, &inkBr);
+    CollageArt::icon(g, CollageArt::Icon::Check,
+                     Gdiplus::RectF(bFin.X + 14.0f, bFin.Y + 7.5f, 14.0f, 14.0f),
+                     Dopamine::Kelly(), 2.2f);
+    g.DrawString(L"完成本轮打卡", -1, btnFont.get(),
+                 Gdiplus::RectF(bFin.X + 14.0f, bFin.Y, bFin.Width - 14.0f, bFin.Height),
+                 &centerFmt, &inkBr);
 
     CollageArt::fillRound(g, softGray, bRst, 14.5f);
-    g.DrawString(L"重置", -1, &btnFont, bRst, &centerFmt, &inkBr);
+    g.DrawString(L"重置", -1, btnFont.get(), bRst, &centerFmt, &inkBr);
 
     Gdiplus::SolidBrush autoBg(autoCarouselDemo_ ? Dopamine::Sunny() : Gdiplus::Color(255, 238, 238, 243));
     CollageArt::fillRound(g, autoBg, bAuto, 14.5f);
-    g.DrawString(autoCarouselDemo_ ? L"自动轮播: 开启" : L"自动轮播: 锁定", -1, &btnFont, bAuto, &centerFmt, &inkBr);
+    g.DrawString(autoCarouselDemo_ ? L"自动轮播: 开启" : L"自动轮播: 锁定", -1, btnFont.get(), bAuto, &centerFmt, &inkBr);
 }
 
 void MainWindow::drawHomeCabinMusicDock(Gdiplus::Graphics& g, const Gdiplus::RectF& dockRc) {
@@ -1109,18 +1128,19 @@ void MainWindow::drawHomeCabinMusicDock(Gdiplus::Graphics& g, const Gdiplus::Rec
                      Gdiplus::Color(255, 255, 255, 255), 2.1f);
 
     std::wstring trackTitle = !doorOpened
-        ? L"五月天 · MojoFamily 森林音乐小木屋"
+        ? L"五月天 / MojoFamily 森林音乐小木屋"
         : (cur ? cur->title : L"选择一首曲目开始放松");
+    std::replace(trackTitle.begin(), trackTitle.end(), L'·', L'—');
     std::wstring trackSub = !doorOpened
         ? L"点击上方小木屋大门或下方「推门进屋听歌」，进去听首五月天放松一下吧！"
         : (cur ? (cur->subtitle + (musicPlayer_.isPlaying() ? L"  ·  ♪ 正在播放" : L"  ·  已暂停")) : L"");
 
-    Gdiplus::Font tFont(CollageArt::cjkFamily(), 13.5f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    Gdiplus::Font sFont(CollageArt::cjkFamily(), 11.0f, Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-    g.DrawString(trackTitle.c_str(), -1, &tFont,
+    auto tFont = CollageArt::createCjkFont(CollageArt::FontRole::Editorial, 15.0f, Gdiplus::FontStyleRegular);
+    auto sFont = CollageArt::createCjkFont(CollageArt::FontRole::Poster, 12.0f, Gdiplus::FontStyleRegular);
+    g.DrawString(trackTitle.c_str(), -1, tFont.get(),
                  Gdiplus::RectF(dockRc.X + 78.0f, dockRc.Y + 14.0f, dockRc.Width - 96.0f, 22.0f),
                  &noWrap, &inkBr);
-    g.DrawString(trackSub.c_str(), -1, &sFont,
+    g.DrawString(trackSub.c_str(), -1, sFont.get(),
                  Gdiplus::RectF(dockRc.X + 78.0f, dockRc.Y + 38.0f, dockRc.Width - 96.0f, 18.0f),
                  &noWrap, &grayBr);
 
@@ -1141,11 +1161,11 @@ void MainWindow::drawHomeCabinMusicDock(Gdiplus::Graphics& g, const Gdiplus::Rec
         hitZones_.push_back({ZONE_HOME_OPEN_PLAYLIST, bList});
     }
 
-    Gdiplus::Font btnFont(CollageArt::cjkFamily(), 11.5f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    auto btnFont = CollageArt::createCjkFont(CollageArt::FontRole::Poster, 12.5f, Gdiplus::FontStyleRegular);
 
     Gdiplus::SolidBrush doorBg(doorOpened ? Dopamine::Sunny() : Dopamine::Orange());
     CollageArt::fillRound(g, doorBg, bDoor, 15.5f);
-    g.DrawString(doorOpened ? L"掩上木门" : L"推门进屋听歌", -1, &btnFont, bDoor, &centerFmt,
+    g.DrawString(doorOpened ? L"掩上木门" : L"推门进屋听歌", -1, btnFont.get(), bDoor, &centerFmt,
                  doorOpened ? &inkBr : &whiteBr);
 
     Gdiplus::SolidBrush softPill(Gdiplus::Color(255, 236, 236, 242));
@@ -1155,7 +1175,12 @@ void MainWindow::drawHomeCabinMusicDock(Gdiplus::Graphics& g, const Gdiplus::Rec
 
     Gdiplus::SolidBrush playBg(musicPlayer_.isPlaying() ? Dopamine::Pink() : Dopamine::Cobalt());
     CollageArt::fillRound(g, playBg, bPlay, 15.5f);
-    g.DrawString(musicPlayer_.isPlaying() ? L"❚❚ 暂停" : L"▶ 播放", -1, &btnFont, bPlay, &centerFmt, &whiteBr);
+    CollageArt::icon(g, musicPlayer_.isPlaying() ? CollageArt::Icon::Pause : CollageArt::Icon::Play,
+                     Gdiplus::RectF(bPlay.X + 20.0f, bPlay.Y + 8.5f, 14.0f, 14.0f),
+                     Gdiplus::Color(255, 255, 255, 255), 2.0f);
+    g.DrawString(musicPlayer_.isPlaying() ? L"暂停" : L"播放", -1, btnFont.get(),
+                 Gdiplus::RectF(bPlay.X + 14.0f, bPlay.Y, bPlay.Width - 14.0f, bPlay.Height),
+                 &centerFmt, &whiteBr);
 
     CollageArt::fillRound(g, softPill, bNext, 15.5f);
     CollageArt::icon(g, CollageArt::Icon::Next,
@@ -1164,10 +1189,10 @@ void MainWindow::drawHomeCabinMusicDock(Gdiplus::Graphics& g, const Gdiplus::Rec
     Gdiplus::SolidBrush impBg(Gdiplus::Color(255, 232, 240, 254));
     CollageArt::fillRound(g, impBg, bImp, 15.5f);
     Gdiplus::SolidBrush cobaltText(Dopamine::Cobalt());
-    g.DrawString(L"＋ 导入MP3", -1, &btnFont, bImp, &centerFmt, &cobaltText);
+    g.DrawString(L"＋ 导入MP3", -1, btnFont.get(), bImp, &centerFmt, &cobaltText);
 
     CollageArt::fillRound(g, softPill, bList, 15.5f);
-    g.DrawString(L"歌单管理 ›", -1, &btnFont, bList, &centerFmt, &inkBr);
+    g.DrawString(L"歌单管理 ›", -1, btnFont.get(), bList, &centerFmt, &inkBr);
 }
 
 // ============================================================================
@@ -1197,9 +1222,8 @@ void MainWindow::drawInsEditorialSettings(Gdiplus::Graphics& g, int w, int h, fl
     centerFmt.SetAlignment(Gdiplus::StringAlignmentCenter);
     centerFmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
     Gdiplus::Font impactBig(CollageArt::displayFamily(), 30.0f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    Gdiplus::Font bold12(CollageArt::cjkFamily(), 12.0f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    Gdiplus::Font bold11(CollageArt::cjkFamily(), 11.0f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    Gdiplus::Font reg11(CollageArt::cjkFamily(), 11.0f, Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    auto poster12 = CollageArt::createCjkFont(CollageArt::FontRole::Poster, 12.5f, Gdiplus::FontStyleRegular);
+    auto poster11 = CollageArt::createCjkFont(CollageArt::FontRole::Poster, 11.5f, Gdiplus::FontStyleRegular);
 
     // ==================== Row 1：多巴胺拼贴顶栏交互贴纸 ====================
     Gdiplus::RectF backBtn(sheetRc.X + 18.0f, 34.0f, 148.0f, 36.0f);
@@ -1207,7 +1231,7 @@ void MainWindow::drawInsEditorialSettings(Gdiplus::Graphics& g, int w, int h, fl
     drawDopamineStickerBtn(g, backBtn, L"← 返回自习室",
                            hoveredZoneId_ == ZONE_SET_BACK_HOME ? Dopamine::Ink() : Dopamine::Sunny(),
                            hoveredZoneId_ == ZONE_SET_BACK_HOME ? Gdiplus::Color(255, 255, 255, 255) : Dopamine::Ink(),
-                           12.0f, 10.0f, 2.6f);
+                           13.0f, 10.0f, 2.6f);
 
     struct IndexTab { int zid; SettingsTab tab; const wchar_t* name; Gdiplus::Color col; };
     const IndexTab idxTabs[3] = {
@@ -1225,7 +1249,7 @@ void MainWindow::drawInsEditorialSettings(Gdiplus::Graphics& g, int w, int h, fl
         bool hov = (hoveredZoneId_ == idxTabs[i].zid);
         Gdiplus::Color bgCol = act ? idxTabs[i].col : (hov ? Dopamine::AppleBg() : Gdiplus::Color(255, 255, 255, 255));
         Gdiplus::Color fgCol = act ? Gdiplus::Color(255, 255, 255, 255) : Dopamine::Ink();
-        drawDopamineStickerBtn(g, tRc, idxTabs[i].name, bgCol, fgCol, 11.5f, 10.0f, act ? 2.8f : 1.4f);
+        drawDopamineStickerBtn(g, tRc, idxTabs[i].name, bgCol, fgCol, 12.5f, 10.0f, act ? 2.8f : 1.4f);
     }
 
     // ==================== Row 2：四格高饱和多巴胺拼贴仪表卡 (y = 98 .. 190) ====================
@@ -1244,13 +1268,13 @@ void MainWindow::drawInsEditorialSettings(Gdiplus::Graphics& g, int w, int h, fl
     if (dNum.size() == 1) dNum = L"0" + dNum;
     g.DrawString(dNum.c_str(), -1, &impactBig, Gdiplus::PointF(cell1.X + 14.0f, cell1.Y + 20.0f), &inkBr);
     std::wstring exInfo = L"DAYS TO EXAM\n" + manager_.getConfig().examDate + L" [修改]";
-    g.DrawString(exInfo.c_str(), -1, &bold11,
+    g.DrawString(exInfo.c_str(), -1, poster11.get(),
                  Gdiplus::RectF(cell1.X + 76.0f, cell1.Y + 24.0f, cell1.Width - 84.0f, 52.0f), nullptr, &inkBr);
 
     // 卡片 2（纯白）：番茄专注时长贴纸组
     Gdiplus::RectF cell2(innerLeft + (cW + cardGap), cardY, cW, cardH);
     drawDopamineStickerCard(g, cell2, Gdiplus::Color(255, 255, 255, 255), 14.0f, 3.0f);
-    g.DrawString(L"POMODORO · 专注时长", -1, &bold11,
+    g.DrawString(L"POMODORO · 专注时长", -1, poster12.get(),
                  Gdiplus::PointF(cell2.X + 14.0f, cell2.Y + 12.0f), &inkBr);
 
     int curDur = manager_.getTimer().getFocusDurationMinutes();
@@ -1270,7 +1294,7 @@ void MainWindow::drawInsEditorialSettings(Gdiplus::Graphics& g, int w, int h, fl
         drawDopamineStickerBtn(g, bRc, dboxes[i].lbl,
                                act ? Dopamine::Cobalt() : Dopamine::AppleBg(),
                                act ? Gdiplus::Color(255, 255, 255, 255) : Dopamine::Ink(),
-                               11.0f, 8.0f, act ? 2.0f : 0.0f);
+                               12.0f, 8.0f, act ? 2.0f : 0.0f);
     }
 
     // 卡片 3（荧光绿 / 天空蓝）：雨声白噪音开关
@@ -1278,11 +1302,11 @@ void MainWindow::drawInsEditorialSettings(Gdiplus::Graphics& g, int w, int h, fl
     bool rainOn = audio_.isRainNoisePlaying();
     drawDopamineStickerCard(g, cell3, rainOn ? Dopamine::Lime() : Dopamine::Sky(), 14.0f, 3.0f);
     if (currentPage_ == AppPage::SettingsHub) hitZones_.push_back({ZONE_SET_RAIN_SWITCH, cell3});
-    g.DrawString(L"AMBIENT · 窗外雨声白噪音", -1, &bold11,
+    g.DrawString(L"AMBIENT · 窗外雨声白噪音", -1, poster12.get(),
                  Gdiplus::PointF(cell3.X + 14.0f, cell3.Y + 12.0f), &inkBr);
     drawDopamineStickerBtn(g, Gdiplus::RectF(cell3.X + 14.0f, cell3.Y + 42.0f, cell3.Width - 28.0f, 34.0f),
                            rainOn ? L"雨声播放中 · 点击静音" : L"雨声已静音 · 点击开启",
-                           Gdiplus::Color(255, 255, 255, 255), Dopamine::Ink(), 11.0f, 9.0f, 2.0f);
+                           Gdiplus::Color(255, 255, 255, 255), Dopamine::Ink(), 11.5f, 9.0f, 2.0f);
 
     // 卡片 4（番茄红 Tomato）：今日专注数据 + CSV 导出
     Gdiplus::RectF cell4(innerLeft + (cW + cardGap) * 3.0f, cardY, innerW - (cW + cardGap) * 3.0f, cardH);
@@ -1290,11 +1314,11 @@ void MainWindow::drawInsEditorialSettings(Gdiplus::Graphics& g, int w, int h, fl
     if (currentPage_ == AppPage::SettingsHub) hitZones_.push_back({ZONE_SET_EXPORT_CSV, cell4});
     std::wstring todayHdr = L"TODAY: " + std::to_wstring(manager_.getTodayFocusedMinutes()) +
                             L" MIN · " + std::to_wstring(manager_.getConfig().totalFocusPoints) + L" PTS";
-    g.DrawString(todayHdr.c_str(), -1, &bold11,
+    g.DrawString(todayHdr.c_str(), -1, poster12.get(),
                  Gdiplus::PointF(cell4.X + 14.0f, cell4.Y + 12.0f), &whiteBr);
     drawDopamineStickerBtn(g, Gdiplus::RectF(cell4.X + 14.0f, cell4.Y + 42.0f, cell4.Width - 28.0f, 34.0f),
                            L"↗ 导出 Excel 专注周报",
-                           Gdiplus::Color(255, 255, 255, 255), Dopamine::Ink(), 11.0f, 9.0f, 2.0f);
+                           Gdiplus::Color(255, 255, 255, 255), Dopamine::Ink(), 11.5f, 9.0f, 2.0f);
 
     // ==================== Row 3：多巴胺科目筛选贴纸条 (y = 204 .. 236) ====================
     struct TapeTag { int zid; const wchar_t* label; const wchar_t* val; Gdiplus::Color col; };
@@ -1312,7 +1336,7 @@ void MainWindow::drawInsEditorialSettings(Gdiplus::Graphics& g, int w, int h, fl
         drawDopamineStickerBtn(g, tRc, tapes[i].label,
                                sel ? tapes[i].col : Gdiplus::Color(255, 255, 255, 255),
                                sel ? Gdiplus::Color(255, 255, 255, 255) : tapes[i].col,
-                               11.0f, 10.0f, sel ? 2.4f : 1.0f);
+                               12.0f, 10.0f, sel ? 2.4f : 1.0f);
     }
 
     Gdiplus::SolidBrush grayBr(Dopamine::AppleGray());
@@ -1322,7 +1346,7 @@ void MainWindow::drawInsEditorialSettings(Gdiplus::Graphics& g, int w, int h, fl
     Gdiplus::StringFormat rightFmt;
     rightFmt.SetAlignment(Gdiplus::StringAlignmentFar);
     rightFmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-    g.DrawString(rightTip.c_str(), -1, &reg11,
+    g.DrawString(rightTip.c_str(), -1, poster11.get(),
                  Gdiplus::RectF(innerLeft + 574.0f, 204.0f, innerW - 574.0f, 32.0f),
                  &rightFmt, &grayBr);
 
@@ -1377,7 +1401,12 @@ void MainWindow::drawOwnerDrawButton(const DRAWITEMSTRUCT* dis) {
         Gdiplus::RectF boxRc(1.0f + off, 1.0f + off, static_cast<float>(w - 5), static_cast<float>(h - 5));
         wchar_t label[64] = {0};
         GetWindowTextW(dis->hwndItem, label, 63);
-        drawDopamineStickerBtn(g, boxRc, label, fillCol, txtCol, 12.0f, 10.0f, pressed ? 1.0f : 2.5f);
+        drawDopamineStickerBtn(g, boxRc, label, fillCol, txtCol, 13.0f, 10.0f, pressed ? 1.0f : 2.5f);
+        if (dis->CtlID == IDC_BTN_DONE_TASK) {
+            CollageArt::icon(g, CollageArt::Icon::Check,
+                             Gdiplus::RectF(boxRc.X + boxRc.Width * 0.5f - 42.0f, boxRc.Y + 8.0f, 14.0f, 14.0f),
+                             txtCol, 2.2f);
+        }
     }
 
     BitBlt(dis->hDC, 0, 0, w, h, memDC, 0, 0, SRCCOPY);
@@ -1451,30 +1480,32 @@ void MainWindow::drawOwnerDrawListBoxRow(const DRAWITEMSTRUCT* dis) {
             Gdiplus::Pen tagBorder(tapeCol, 1.4f);
             CollageArt::strokeRound(g, tagBorder, tagRc, 7.0f);
 
-            Gdiplus::Font tagFont(CollageArt::cjkFamily(), 10.5f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+            auto tagFont = CollageArt::createCjkFont(CollageArt::FontRole::Poster, 11.5f, Gdiplus::FontStyleRegular);
             Gdiplus::SolidBrush tagFg(tapeCol);
-            g.DrawString(row.badgeTag.c_str(), -1, &tagFont, tagRc, &centerFmt, &tagFg);
+            g.DrawString(row.badgeTag.c_str(), -1, tagFont.get(), tagRc, &centerFmt, &tagFg);
 
-            // 4. 任务或歌曲主标题
+            // 4. 任务或歌曲主标题（站酷小薇体文艺宋体！）
             int titleStyle = (settingsTab_ == SettingsTab::Tasks && row.checkedOrActive)
                 ? Gdiplus::FontStyleStrikeout
-                : Gdiplus::FontStyleBold;
-            Gdiplus::Font mainFont(CollageArt::cjkFamily(), 13.0f, titleStyle, Gdiplus::UnitPixel);
+                : Gdiplus::FontStyleRegular;
+            auto mainFont = CollageArt::createCjkFont(CollageArt::FontRole::Editorial, 14.5f, titleStyle);
+            std::wstring safeMain = row.mainText;
+            std::replace(safeMain.begin(), safeMain.end(), L'·', L'—');
             Gdiplus::StringFormat leftNoWrap;
             leftNoWrap.SetLineAlignment(Gdiplus::StringAlignmentCenter);
             leftNoWrap.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
             leftNoWrap.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-            g.DrawString(row.mainText.c_str(), -1, &mainFont,
+            g.DrawString(safeMain.c_str(), -1, mainFont.get(),
                          Gdiplus::RectF(184.0f, 0.0f, static_cast<float>((std::max)(120, w - 406)), static_cast<float>(h)),
                          &leftNoWrap, (settingsTab_ == SettingsTab::Tasks && row.checkedOrActive) ? &grayBr : &inkBr);
 
-            // 5. 右侧多态进度摘要
-            Gdiplus::Font metaFont(CollageArt::cjkFamily(), 11.5f, Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+            // 5. 右侧多态进度摘要（得意黑）
+            auto metaFont = CollageArt::createCjkFont(CollageArt::FontRole::Poster, 12.0f, Gdiplus::FontStyleRegular);
             Gdiplus::StringFormat rightFmt;
             rightFmt.SetAlignment(Gdiplus::StringAlignmentFar);
             rightFmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
             rightFmt.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
-            g.DrawString(row.rightMeta.c_str(), -1, &metaFont,
+            g.DrawString(row.rightMeta.c_str(), -1, metaFont.get(),
                          Gdiplus::RectF(static_cast<float>(w - 216), 0.0f, 198.0f, static_cast<float>(h)),
                          &rightFmt, &grayBr);
         }
@@ -1904,7 +1935,7 @@ void MainWindow::showAboutDialog() {
         L"FocusFlow Studio · 美式多巴胺拼贴自习室 & 控制中心\r\n"
         L"━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\r\n"
         L"• 全屏沉浸主舞台：美式白边模切贴纸场景坞 + 五月天 MojoFamily 3D 推门音乐小木屋\r\n"
-        L"• 美式多巴胺控制中心：统一圆角粗墨贴纸 UI + 原生自绘卡片列表 (LBS_OWNERDRAWFIXED)\r\n"
+        L"• Pinterest 视觉排版：内置得意黑 + 站酷快乐体 + 站酷小薇体三款开源中文字体资源\r\n"
         L"• 架构与性能：共 18 个职责清晰的 C++ 类，持久化双缓冲 + 主页/设置页双预烘焙缓存秒切零卡顿";
     MessageBoxW(hwnd_, text.c_str(), L"关于系统面向对象架构", MB_OK | MB_ICONINFORMATION);
 }

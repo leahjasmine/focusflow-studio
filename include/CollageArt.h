@@ -3,6 +3,7 @@
 
 #include <windows.h>
 #include <gdiplus.h>
+#include <memory>
 #include <string>
 
 namespace FocusFlow {
@@ -53,10 +54,21 @@ public:
     static void frostedCard(Gdiplus::Graphics& g, const Gdiplus::RectF& rc, float radius, BYTE whiteAlpha = 214);
     static void iosSwitch(Gdiplus::Graphics& g, const Gdiplus::RectF& rc, float knob01, const Gdiplus::Color& onColor);
 
-    // ---------- 字体（带回退，保证在没有 Cooper Black 的电脑上也能正常显示） ----------
+    enum class FontRole {
+        Poster,     // 得意黑 Smiley Sans Oblique（潮酷标题/按钮/标签/数字）
+        Sticker,    // 站酷快乐体 ZCOOL KuaiLe（圆润可爱涂鸦贴纸字）
+        Editorial   // 站酷小薇体 ZCOOL XiaoWei（高级杂志宋体任务与文案）
+    };
+
+    // ---------- 字体生命周期与美式/Pinterest 字体族 ----------
+    static void initFonts(const std::wstring& exeDir);
+    static void shutdownFonts();
     static const wchar_t* bubbleFamily();   // Cooper Black → Arial Rounded MT Bold → Arial Black
     static const wchar_t* displayFamily();  // Segoe UI Variable Display → Segoe UI
-    static const wchar_t* cjkFamily();      // Microsoft YaHei UI
+    static const wchar_t* cjkFamily(FontRole role = FontRole::Editorial);
+    static const Gdiplus::FontCollection* cjkCollection(FontRole role = FontRole::Editorial);
+    static std::unique_ptr<Gdiplus::Font> createCjkFont(FontRole role, float px, int style = Gdiplus::FontStyleRegular);
+    static const wchar_t* gdiFontName(FontRole role);
 
     // ---------- 美式拼贴元素 ----------
     static Gdiplus::RectF bubbleTextBounds(const std::wstring& text, const wchar_t* family, int style, float emSize);
@@ -64,7 +76,7 @@ public:
                            float emSize, const Gdiplus::PointF& center, float angleDeg,
                            const Gdiplus::Color& fill, const Gdiplus::Color& outline, float outlineW,
                            const Gdiplus::Color& shadow, const Gdiplus::PointF& shadowOffset,
-                           float maxWidth = 0.0f);
+                           float maxWidth = 0.0f, const Gdiplus::FontCollection* fontColl = nullptr);
     static void starburst(Gdiplus::Graphics& g, const Gdiplus::PointF& c, float rOuter, float rInner, int points,
                           float rotDeg, const Gdiplus::Color& fill, const Gdiplus::Color& outline, float outlineW);
     static void tape(Gdiplus::Graphics& g, const Gdiplus::PointF& c, float w, float h, float angleDeg,
