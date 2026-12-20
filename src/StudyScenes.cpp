@@ -45,17 +45,33 @@ void drawBadgeCnSubtitle(Gdiplus::Graphics& g,
                          const Gdiplus::RectF& rc,
                          const std::wstring& cnName,
                          bool isActive) {
-    Gdiplus::RectF pill(rc.X + 7.0f, rc.GetBottom() - 22.0f + (isActive ? -3.0f : 0.0f),
-                        rc.Width - 14.0f, 16.5f);
-    Gdiplus::SolidBrush pillBg(Gdiplus::Color(235, 255, 255, 255));
-    CollageArt::fillRound(g, pillBg, pill, 8.0f);
+    Gdiplus::RectF pill(rc.X + 6.0f, rc.GetBottom() - 25.0f + (isActive ? -3.0f : 0.0f),
+                        rc.Width - 12.0f, 20.0f);
+    Gdiplus::SolidBrush pillBg(Gdiplus::Color(242, 255, 255, 255));
+    CollageArt::fillRound(g, pillBg, pill, 9.0f);
 
-    auto f = CollageArt::createCjkFont(CollageArt::FontRole::Sticker, 11.0f, Gdiplus::FontStyleRegular);
+    auto f = CollageArt::createCjkFont(CollageArt::FontRole::Poster, 12.0f, Gdiplus::FontStyleBold);
     Gdiplus::SolidBrush ink(Dopamine::Ink());
     Gdiplus::StringFormat fmt;
     fmt.SetAlignment(Gdiplus::StringAlignmentCenter);
     fmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
     g.DrawString(cnName.c_str(), -1, f.get(), pill, &fmt, &ink);
+}
+
+void drawMiniBarcode(Gdiplus::Graphics& g, float x, float y, float w, float h, const Gdiplus::Color& col) {
+    static const int bars[] = {2, 1, 3, 1, 1, 2, 3, 1, 2, 1, 2, 1, 3, 2};
+    float totalUnits = 34.0f;
+    float unitW = w / totalUnits;
+    float curX = x;
+    Gdiplus::SolidBrush br(col);
+    for (int i = 0; i < 14; ++i) {
+        float bw = bars[i] * unitW;
+        if (i % 2 == 0) {
+            g.FillRectangle(&br, curX, y, (std::max)(1.0f, bw), h);
+        }
+        curX += bw + unitW * 0.45f;
+        if (curX > x + w - 1.0f) break;
+    }
 }
 
 void drawMiniVinyl(Gdiplus::Graphics& g, float cx, float cy, float r, const Gdiplus::Color& centerCol) {
@@ -104,9 +120,9 @@ void ExamDeskScene::renderCollageLogo(Gdiplus::Graphics& g,
     drawMiniVinyl(g, rc.GetRight() - 16.0f, rc.Y + 21.0f + lift, 8.0f, Dopamine::Tomato());
 
     CollageArt::bubbleText(g, L"EXAM", CollageArt::bubbleFamily(), Gdiplus::FontStyleBold,
-                           17.0f, Gdiplus::PointF(rc.X + rc.Width * 0.48f, rc.Y + 23.0f + lift), -3.0f,
-                           Dopamine::Cobalt(), Gdiplus::Color(255, 255, 255, 255), 3.0f,
-                           Dopamine::Ink(180), Gdiplus::PointF(1.5f, 2.0f), rc.Width - 22.0f);
+                           19.0f, Gdiplus::PointF(rc.X + rc.Width * 0.48f, rc.Y + 24.0f + lift), -3.0f,
+                           Dopamine::Cobalt(), Gdiplus::Color(255, 255, 255, 255), 3.2f,
+                           Dopamine::Ink(180), Gdiplus::PointF(1.6f, 2.2f), rc.Width - 22.0f);
 
     drawBadgeCnSubtitle(g, rc, L"深夜考研室", isActive);
 }
@@ -180,14 +196,17 @@ void ExamDeskScene::renderHeroTotem(Gdiplus::Graphics& g,
     CollageArt::fillRound(g, bookRed, Gdiplus::RectF(-96.0f, 42.0f, 146.0f, 26.0f), 6.0f);
     CollageArt::strokeRound(g, inkOutline, Gdiplus::RectF(-96.0f, 42.0f, 146.0f, 26.0f), 6.0f);
 
-    // 多巴胺冲刺口号贴纸
-    CollageArt::labelSticker(g, Gdiplus::PointF(-70.0f, -52.0f), L"数一 140+", -7.0f,
+    // 多巴胺冲刺口号与分场景独立累计贴纸 + Pinterest D-DAY 撕历徽章
+    std::wstring ddayTag = L"D-" + std::to_wstring(liveStats_.daysUntilExam);
+    CollageArt::labelSticker(g, Gdiplus::PointF(0.0f, -72.0f), ddayTag, -3.0f,
+                             Dopamine::Cobalt(), Gdiplus::Color(255, 255, 255, 255), 11.5f);
+    CollageArt::labelSticker(g, Gdiplus::PointF(-70.0f, -50.0f), L"数一 140+", -7.0f,
                              Dopamine::Lime(), Dopamine::Ink(), 11.0f);
     CollageArt::labelSticker(g, Gdiplus::PointF(75.0f, -46.0f), L"肖四全背", 8.0f,
                              Dopamine::Sky(), Dopamine::Ink(), 11.0f);
-    CollageArt::labelSticker(g, Gdiplus::PointF(-24.0f, 82.0f), L"一战成硕", 2.0f,
-                             Dopamine::Sunny(), Dopamine::Ink(), 11.5f);
-    CollageArt::sparkle(g, Gdiplus::PointF(26.0f, 82.0f), 8.0f, Dopamine::Tomato());
+    std::wstring examStat = L"50m深潜 · 已专注 " + std::to_wstring(liveStats_.sceneMinutes[0]) + L"m";
+    CollageArt::labelSticker(g, Gdiplus::PointF(-16.0f, 82.0f), examStat, 1.5f,
+                             Dopamine::Sunny(), Dopamine::Ink(), 11.0f);
 
     g.Restore(st);
 }
@@ -218,8 +237,8 @@ void RainyLibraryScene::renderCollageLogo(Gdiplus::Graphics& g,
     CollageArt::starburst(g, Gdiplus::PointF(rc.X + 20.0f, rc.Y + 22.0f + lift),
                           12.0f, 6.0f, 8, 10.0f, Dopamine::Lime(), Dopamine::Ink(), 1.4f);
     CollageArt::bubbleText(g, L"FLOW", CollageArt::bubbleFamily(), Gdiplus::FontStyleBold,
-                           17.5f, Gdiplus::PointF(rc.X + rc.Width * 0.56f, rc.Y + 22.0f + lift), 3.0f,
-                           Dopamine::Sunny(), Gdiplus::Color(255, 255, 255, 255), 3.0f,
+                           19.0f, Gdiplus::PointF(rc.X + rc.Width * 0.56f, rc.Y + 24.0f + lift), 3.0f,
+                           Dopamine::Sunny(), Gdiplus::Color(255, 255, 255, 255), 3.2f,
                            Dopamine::Ink(), Gdiplus::PointF(1.8f, 2.2f), rc.Width - 24.0f);
 
     drawBadgeCnSubtitle(g, rc, L"雨夜图书馆", isActive);
@@ -293,10 +312,15 @@ void RainyLibraryScene::renderHeroTotem(Gdiplus::Graphics& g,
     g.FillEllipse(&glassGrad, -42.0f, 2.0f, 84.0f, 64.0f);
     g.DrawEllipse(&boldInk, -42.0f, 2.0f, 84.0f, 64.0f);
 
-    // 3. 贴纸标签
-    CollageArt::labelSticker(g, Gdiplus::PointF(76.0f, -52.0f), L"0 dB 静音", 12.0f,
+    // 3. 贴纸标签 + Pinterest 手账条形码贴纸
+    Gdiplus::SolidBrush bcWhite(Gdiplus::Color(245, 255, 255, 255));
+    CollageArt::fillRound(g, bcWhite, Gdiplus::RectF(56.0f, 40.0f, 52.0f, 22.0f), 4.0f);
+    drawMiniBarcode(g, 61.0f, 44.0f, 42.0f, 14.0f, Dopamine::Ink());
+
+    CollageArt::labelSticker(g, Gdiplus::PointF(76.0f, -52.0f), L"90m 全真模考", 10.0f,
                              Dopamine::Lime(), Dopamine::Ink(), 11.0f);
-    CollageArt::labelSticker(g, Gdiplus::PointF(78.0f, 12.0f), L"心流 MAX", -9.0f,
+    std::wstring libStat = L"已刷 " + std::to_wstring(liveStats_.sceneMinutes[1]) + L"m ★";
+    CollageArt::labelSticker(g, Gdiplus::PointF(78.0f, 10.0f), libStat, -8.0f,
                              Dopamine::Sunny(), Dopamine::Ink(), 11.0f);
 
     g.Restore(st);
@@ -330,7 +354,7 @@ void AmberCafeScene::renderCollageLogo(Gdiplus::Graphics& g,
     CollageArt::checker(g, chk, 7.0f, Gdiplus::Color(110, 22, 163, 92), Gdiplus::Color(80, 255, 255, 255));
 
     CollageArt::bubbleText(g, L"CAFE", CollageArt::bubbleFamily(), Gdiplus::FontStyleBold,
-                           17.5f, Gdiplus::PointF(rc.X + rc.Width * 0.5f, rc.Y + 22.0f + lift), -3.0f,
+                           19.0f, Gdiplus::PointF(rc.X + rc.Width * 0.5f, rc.Y + 24.0f + lift), -3.0f,
                            Dopamine::Tomato(), Gdiplus::Color(255, 255, 255, 255), 3.2f,
                            Dopamine::Ink(), Gdiplus::PointF(1.8f, 2.2f), rc.Width - 20.0f);
 
@@ -404,9 +428,10 @@ void AmberCafeScene::renderHeroTotem(Gdiplus::Graphics& g,
                            Dopamine::Sunny(), Gdiplus::Color(255, 255, 255, 255), 4.5f,
                            Dopamine::Ink(), Gdiplus::PointF(2.5f, 3.0f));
 
-    CollageArt::labelSticker(g, Gdiplus::PointF(-78.0f, -20.0f), L"早八清醒", -12.0f,
+    CollageArt::labelSticker(g, Gdiplus::PointF(-78.0f, -20.0f), L"25m 单词快冲", -11.0f,
                              Dopamine::Pink(), Gdiplus::Color(255, 255, 255, 255), 11.0f);
-    CollageArt::labelSticker(g, Gdiplus::PointF(78.0f, 44.0f), L"阅读全对", 10.0f,
+    std::wstring cafeStat = L"早咖 " + std::to_wstring(liveStats_.sceneMinutes[2]) + L"m";
+    CollageArt::labelSticker(g, Gdiplus::PointF(78.0f, 44.0f), cafeStat, 9.0f,
                              Dopamine::Lime(), Dopamine::Ink(), 11.0f);
 
     g.Restore(st);
@@ -437,8 +462,8 @@ void ForestBonsaiScene::renderCollageLogo(Gdiplus::Graphics& g,
 
     CollageArt::sparkle(g, Gdiplus::PointF(rc.X + 16.0f, rc.Y + 18.0f + lift), 7.5f, Dopamine::Lime());
     CollageArt::bubbleText(g, L"CLUB", CollageArt::bubbleFamily(), Gdiplus::FontStyleBold,
-                           17.5f, Gdiplus::PointF(rc.X + rc.Width * 0.54f, rc.Y + 22.0f + lift), -2.0f,
-                           Dopamine::Pink(), Gdiplus::Color(255, 255, 255, 255), 3.0f,
+                           19.0f, Gdiplus::PointF(rc.X + rc.Width * 0.54f, rc.Y + 24.0f + lift), -2.0f,
+                           Dopamine::Pink(), Gdiplus::Color(255, 255, 255, 255), 3.2f,
                            Dopamine::Ink(), Gdiplus::PointF(1.8f, 2.2f), rc.Width - 22.0f);
 
     drawBadgeCnSubtitle(g, rc, L"绿植储物柜", isActive);
@@ -487,13 +512,16 @@ void ForestBonsaiScene::renderHeroTotem(Gdiplus::Graphics& g,
     CollageArt::fillRound(g, clipPink, Gdiplus::RectF(-24.0f, -110.0f, 48.0f, 24.0f), 7.0f);
     CollageArt::strokeRound(g, boldInk, Gdiplus::RectF(-24.0f, -110.0f, 48.0f, 24.0f), 7.0f);
 
-    // 拍立得小相框拼贴
+    // 拍立得小相框拼贴 + 储物柜粉色星星与迷你条形码贴纸
     Gdiplus::SolidBrush polWhite(Gdiplus::Color(255, 255, 255, 255));
-    Gdiplus::RectF p1(-98.0f, -64.0f, 64.0f, 76.0f);
+    Gdiplus::RectF p1(-98.0f, -64.0f, 64.0f, 78.0f);
     CollageArt::fillRound(g, polWhite, p1, 4.0f);
     CollageArt::strokeRound(g, boldInk, p1, 4.0f);
     Gdiplus::SolidBrush p1Pic(Dopamine::Sky());
-    g.FillRectangle(&p1Pic, -91.0f, -57.0f, 50.0f, 48.0f);
+    g.FillRectangle(&p1Pic, -91.0f, -57.0f, 50.0f, 44.0f);
+    drawMiniBarcode(g, -88.0f, -7.0f, 44.0f, 12.0f, Dopamine::Ink());
+    CollageArt::starburst(g, Gdiplus::PointF(-96.0f, -62.0f), 13.0f, 6.5f, 5, -15.0f,
+                          Dopamine::Pink(), Dopamine::Ink(), 1.6f);
 
     // 2. 多巴胺圆润绿植盆栽与大眼睛贴纸（参考图3 右上黑白卡通大眼睛贴纸！）
     Gdiplus::SolidBrush leafLime(Dopamine::Lime());
@@ -518,9 +546,10 @@ void ForestBonsaiScene::renderHeroTotem(Gdiplus::Graphics& g,
         g.FillEllipse(&polWhite, ex + 9.0f, ey + 10.0f, 4.0f, 4.0f);
     }
 
-    CollageArt::labelSticker(g, Gdiplus::PointF(-56.0f, 48.0f), L"连胜 18天", -8.0f,
+    CollageArt::labelSticker(g, Gdiplus::PointF(-56.0f, 48.0f), L"40m 记忆复盘", -8.0f,
                              Dopamine::Sunny(), Dopamine::Ink(), 11.0f);
-    CollageArt::labelSticker(g, Gdiplus::PointF(34.0f, 84.0f), L"心态超稳 ♥", 5.0f,
+    std::wstring groveStat = L"已专注 " + std::to_wstring(liveStats_.sceneMinutes[3]) + L"m ♥";
+    CollageArt::labelSticker(g, Gdiplus::PointF(34.0f, 84.0f), groveStat, 5.0f,
                              Dopamine::Lime(), Dopamine::Ink(), 11.0f);
 
     g.Restore(st);
@@ -565,8 +594,8 @@ void MaydayCabinScene::renderCollageLogo(Gdiplus::Graphics& g,
                         4.5f + std::sin(timeSec * 3.0f), Dopamine::Sunny());
 
     CollageArt::bubbleText(g, L"5525", CollageArt::bubbleFamily(), Gdiplus::FontStyleBold,
-                           17.5f, Gdiplus::PointF(rc.X + rc.Width * 0.54f, rc.Y + 22.0f + lift), -4.0f,
-                           Dopamine::Sunny(), Gdiplus::Color(255, 255, 255, 255), 3.0f,
+                           19.0f, Gdiplus::PointF(rc.X + rc.Width * 0.54f, rc.Y + 24.0f + lift), -4.0f,
+                           Dopamine::Sunny(), Gdiplus::Color(255, 255, 255, 255), 3.2f,
                            Dopamine::Ink(), Gdiplus::PointF(1.8f, 2.2f), rc.Width - 32.0f);
 
     drawBadgeCnSubtitle(g, rc, L"五月天音乐屋", isActive);
@@ -917,9 +946,244 @@ void MaydayCabinScene::renderHeroTotem(Gdiplus::Graphics& g,
                                  Dopamine::Sunny(), Dopamine::Ink(), 11.0f);
     } else if (openEase > 0.85f) {
         CollageArt::labelSticker(g, Gdiplus::PointF(0.0f, 125.0f),
-                                 musicPlaying ? L"MojoFamily 音乐派对进行中 · 点击门框可掩门" : L"已进入音乐小木屋 · 点击下方播放音乐",
+                                 musicPlaying ? L"♪ MojoFamily 音乐派对进行中 · 点击门框可掩门" : L"已进入音乐小木屋 · 点击下方播放音乐",
                                  0.0f, Dopamine::Lime(), Dopamine::Ink(), 10.5f);
     }
+
+    g.Restore(st);
+}
+
+// ============================================================================
+// 场景 6：多巴胺时光总览馆 (FocusArchiveScene) —— Landing Page 累计总时长拼贴展馆
+// 融合 Pinterest 美式潮牌小票 SUMMARY BLOCK、D-DAY 撕历拍立得与 Y2K 贴纸勋章
+// ============================================================================
+
+ScenePalette FocusArchiveScene::getPalette() const {
+    return {
+        Gdiplus::Color(255, 52, 110, 242),  // Pinterest 晴空矢车菊蓝舞台底色
+        Dopamine::Paper(),
+        Dopamine::Pink(),
+        Dopamine::Sunny(),
+        Dopamine::Lime(),
+        Dopamine::Cobalt()
+    };
+}
+
+void FocusArchiveScene::renderCollageLogo(Gdiplus::Graphics& g,
+                                          const Gdiplus::RectF& rc,
+                                          bool isActive,
+                                          bool isHovered,
+                                          float /*timeSec*/) const {
+    float lift = isActive ? -3.0f : (isHovered ? -1.5f : 0.0f);
+    drawCollageBadgeBase(g, rc, Dopamine::Purple(), Dopamine::Lime(), isActive, isHovered);
+
+    // 迷你白底小票贴纸 + 荧光绿爆炸星 + 气泡大字 "TOTAL"
+    Gdiplus::SolidBrush paperBr(Gdiplus::Color(255, 255, 252, 242));
+    CollageArt::fillRound(g, paperBr, Gdiplus::RectF(rc.X + 10.0f, rc.Y + 9.0f + lift, 22.0f, 26.0f), 4.0f);
+    drawMiniBarcode(g, rc.X + 13.0f, rc.Y + 13.0f + lift, 16.0f, 8.0f, Dopamine::Ink());
+    CollageArt::starburst(g, Gdiplus::PointF(rc.GetRight() - 16.0f, rc.Y + 16.0f + lift),
+                          9.0f, 4.5f, 7, 15.0f, Dopamine::Lime(), Dopamine::Ink(), 1.3f);
+
+    CollageArt::bubbleText(g, L"TOTAL", CollageArt::bubbleFamily(), Gdiplus::FontStyleBold,
+                           18.5f, Gdiplus::PointF(rc.X + rc.Width * 0.54f, rc.Y + 24.0f + lift), -3.0f,
+                           Dopamine::Sunny(), Gdiplus::Color(255, 255, 255, 255), 3.2f,
+                           Dopamine::Ink(), Gdiplus::PointF(1.8f, 2.2f), rc.Width - 24.0f);
+
+    drawBadgeCnSubtitle(g, rc, L"时光总览馆", isActive);
+}
+
+void FocusArchiveScene::renderAmbientMotion(Gdiplus::Graphics& g,
+                                            const Gdiplus::RectF& stageRc,
+                                            float timeSec) const {
+    // Pinterest 蓝图网格线 + 波点 + D-DAY 爆炸星与浮动星芒
+    CollageArt::gridPaper(g, stageRc, 30.0f, Gdiplus::Color(36, 255, 255, 255));
+    CollageArt::halftone(g, stageRc, 36.0f, 1.5f, Gdiplus::Color(28, 255, 255, 255));
+
+    float wob = std::sin(timeSec * 1.8f) * 4.0f;
+    CollageArt::starburst(g, Gdiplus::PointF(stageRc.X + 68.0f, stageRc.Y + 116.0f),
+                          38.0f, 20.0f, 9, -10.0f + wob,
+                          Dopamine::Lime(), Dopamine::Ink(), 3.0f);
+    CollageArt::labelSticker(g, Gdiplus::PointF(stageRc.X + 68.0f, stageRc.Y + 116.0f),
+                             L"ALL IN", -10.0f + wob, Dopamine::Pink(), Gdiplus::Color(255, 255, 255, 255), 11.0f);
+
+    CollageArt::starburst(g, Gdiplus::PointF(stageRc.GetRight() - 70.0f, stageRc.Y + 124.0f),
+                          30.0f, 15.0f, 7, 14.0f - wob,
+                          Dopamine::Sunny(), Dopamine::Ink(), 2.6f);
+
+    for (int i = 0; i < 6; ++i) {
+        float x = stageRc.X + stageRc.Width * (0.14f + 0.72f * ((i * 37 % 100) / 100.0f));
+        float y = stageRc.Y + 160.0f + (i % 3) * 75.0f + std::sin(timeSec * 2.0f + i) * 6.0f;
+        CollageArt::sparkle(g, Gdiplus::PointF(x, y), 8.0f, (i % 2 == 0) ? Dopamine::Sunny(185) : Dopamine::Pink(185));
+    }
+}
+
+void FocusArchiveScene::renderHeroTotem(Gdiplus::Graphics& g,
+                                        float centerX,
+                                        float centerY,
+                                        float scale,
+                                        float timeSec,
+                                        float /*doorOpen01*/,
+                                        bool /*musicPlaying*/) const {
+    float bob = std::sin(timeSec * 1.85f) * 3.0f * scale;
+    CollageArt::floorShadow(g, centerX, centerY + 132.0f * scale, 154.0f * scale, 22.0f * scale, 62);
+
+    Gdiplus::GraphicsState st = g.Save();
+    g.TranslateTransform(centerX, centerY + bob);
+    g.ScaleTransform(scale, scale);
+
+    Gdiplus::Pen boldInk(Dopamine::Ink(), 3.0f);
+    boldInk.SetLineJoin(Gdiplus::LineJoinRound);
+    Gdiplus::SolidBrush inkBr(Dopamine::Ink());
+    Gdiplus::SolidBrush whiteBr(Gdiplus::Color(255, 255, 255, 255));
+
+    // ==================== 1. 左侧倾斜 D-DAY 拍立得撕历卡（致敬 Pinterest D-DAY 日历图） ====================
+    {
+        Gdiplus::GraphicsState leftSt = g.Save();
+        g.TranslateTransform(-114.0f, -10.0f);
+        g.RotateTransform(-7.0f);
+
+        Gdiplus::RectF polCard(-48.0f, -72.0f, 96.0f, 128.0f);
+        Gdiplus::SolidBrush polShadow(Dopamine::Ink());
+        CollageArt::fillRound(g, polShadow, Gdiplus::RectF(polCard.X + 4.0f, polCard.Y + 5.0f, polCard.Width, polCard.Height), 10.0f);
+        Gdiplus::SolidBrush polPink(Dopamine::Pink());
+        CollageArt::fillRound(g, polPink, polCard, 10.0f);
+        CollageArt::strokeRound(g, boldInk, polCard, 10.0f);
+
+        Gdiplus::RectF calInner(-39.0f, -58.0f, 78.0f, 82.0f);
+        Gdiplus::SolidBrush calYellow(Dopamine::Sunny());
+        CollageArt::fillRound(g, calYellow, calInner, 7.0f);
+        CollageArt::strokeRound(g, boldInk, calInner, 7.0f);
+
+        // 顶部红色日历横幅 "D-DAY!"
+        Gdiplus::RectF ddayHead(-39.0f, -58.0f, 78.0f, 22.0f);
+        Gdiplus::SolidBrush redBr(Dopamine::Tomato());
+        CollageArt::fillRound(g, redBr, ddayHead, 6.0f);
+        CollageArt::strokeRound(g, boldInk, ddayHead, 6.0f);
+
+        Gdiplus::StringFormat cFmt;
+        cFmt.SetAlignment(Gdiplus::StringAlignmentCenter);
+        cFmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
+
+        auto fSmall = CollageArt::createCjkFont(CollageArt::FontRole::Poster, 11.5f, Gdiplus::FontStyleBold);
+        auto fBig   = CollageArt::createCjkFont(CollageArt::FontRole::Heavy, 23.0f, Gdiplus::FontStyleBold);
+        g.DrawString(L"D-DAY!", -1, fSmall.get(), ddayHead, &cFmt, &whiteBr);
+
+        std::wstring dNum = L"D-" + std::to_wstring(liveStats_.daysUntilExam);
+        g.DrawString(dNum.c_str(), -1, fBig.get(),
+                     Gdiplus::RectF(-39.0f, -34.0f, 78.0f, 54.0f), &cFmt, &inkBr);
+
+        g.DrawString(L"冲刺倒计时", -1, fSmall.get(),
+                     Gdiplus::RectF(-44.0f, 28.0f, 88.0f, 22.0f), &cFmt, &whiteBr);
+
+        CollageArt::tape(g, Gdiplus::PointF(0.0f, -72.0f), 42.0f, 12.0f, 4.0f, Dopamine::Lime(215));
+        g.Restore(leftSt);
+    }
+
+    // ==================== 2. 中央美式潮牌小票总览板 SUMMARY BLOCK（致敬 Pinterest ASPECT 小票拼贴） ====================
+    Gdiplus::RectF board(-60.0f, -106.0f, 224.0f, 212.0f);
+    Gdiplus::SolidBrush boardShadow(Dopamine::Ink());
+    CollageArt::fillRound(g, boardShadow, Gdiplus::RectF(board.X + 6.0f, board.Y + 6.0f, board.Width, board.Height), 12.0f);
+
+    Gdiplus::SolidBrush paperBr(Gdiplus::Color(255, 255, 253, 246));
+    CollageArt::fillRound(g, paperBr, board, 12.0f);
+    CollageArt::strokeRound(g, boldInk, board, 12.0f);
+
+    // 小票顶部锯齿孔洞装饰与条形码
+    Gdiplus::SolidBrush holeBr(Dopamine::Cobalt());
+    for (int k = 0; k < 11; ++k) {
+        float hx = board.X + 14.0f + k * 19.5f;
+        g.FillEllipse(&holeBr, hx, board.Y + 7.0f, 5.5f, 5.5f);
+    }
+    drawMiniBarcode(g, board.GetRight() - 58.0f, board.Y + 21.0f, 44.0f, 13.0f, Dopamine::Ink());
+
+    auto fCap   = CollageArt::createCjkFont(CollageArt::FontRole::Poster, 11.5f, Gdiplus::FontStyleBold);
+    auto fHero  = CollageArt::createCjkFont(CollageArt::FontRole::Heavy, 26.0f, Gdiplus::FontStyleBold);
+    auto fPill  = CollageArt::createCjkFont(CollageArt::FontRole::Poster, 11.0f, Gdiplus::FontStyleBold);
+    auto fBar   = CollageArt::createCjkFont(CollageArt::FontRole::Poster, 11.0f, Gdiplus::FontStyleBold);
+
+    Gdiplus::SolidBrush cobaltBr(Dopamine::Cobalt());
+    g.DrawString(L"SUMMARY · 专注总览", -1, fCap.get(),
+                 Gdiplus::PointF(board.X + 14.0f, board.Y + 20.0f), &cobaltBr);
+
+    // 超醒目 Mac Heavy 大号累计总时长
+    int totMins = liveStats_.totalFocusedMinutes;
+    std::wstring heroTimeStr = (totMins >= 60)
+        ? (std::to_wstring(totMins / 60) + L" 小时 " + std::to_wstring(totMins % 60) + L" 分")
+        : (std::to_wstring(totMins) + L" 分钟");
+    g.DrawString(heroTimeStr.c_str(), -1, fHero.get(),
+                 Gdiplus::PointF(board.X + 12.0f, board.Y + 38.0f), &inkBr);
+
+    // 三枚高饱和胶囊核心指标（今日专注 / 累计番茄 / 打卡天数）
+    Gdiplus::StringFormat cFmt;
+    cFmt.SetAlignment(Gdiplus::StringAlignmentCenter);
+    cFmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
+
+    struct MiniKpi {
+        std::wstring text;
+        Gdiplus::Color bg;
+        Gdiplus::Color fg;
+    };
+    MiniKpi kpis[3] = {
+        {L"今日 " + std::to_wstring(liveStats_.todayFocusedMinutes) + L"m", Dopamine::Sunny(), Dopamine::Ink()},
+        {std::to_wstring(liveStats_.totalPomodoros) + L" 番茄", Dopamine::Tomato(), Gdiplus::Color(255, 255, 255, 255)},
+        {L"坚持 " + std::to_wstring(liveStats_.activeDays) + L"天", Dopamine::Lime(), Dopamine::Ink()}
+    };
+    float pillW = 63.0f;
+    for (int i = 0; i < 3; ++i) {
+        Gdiplus::RectF pRc(board.X + 13.0f + i * (pillW + 4.5f), board.Y + 76.0f, pillW, 22.0f);
+        Gdiplus::SolidBrush pBg(kpis[i].bg);
+        Gdiplus::SolidBrush pFg(kpis[i].fg);
+        Gdiplus::Pen pRim(Dopamine::Ink(), 1.6f);
+        CollageArt::fillRound(g, pBg, pRc, 11.0f);
+        CollageArt::strokeRound(g, pRim, pRc, 11.0f);
+        g.DrawString(kpis[i].text.c_str(), -1, fPill.get(), pRc, &cFmt, &pFg);
+    }
+
+    // 分割虚线
+    Gdiplus::Pen dashPen(Dopamine::Ink(90), 1.4f);
+    dashPen.SetDashStyle(Gdiplus::DashStyleDash);
+    g.DrawLine(&dashPen, board.X + 14.0f, board.Y + 105.0f, board.GetRight() - 14.0f, board.Y + 105.0f);
+
+    // 四大考研科目时长能量条
+    const wchar_t* subjNames[4] = {L"数学", L"英语", L"政治", L"专业"};
+    const Gdiplus::Color subjCols[4] = {Dopamine::Cobalt(), Dopamine::Pink(), Dopamine::Tomato(), Dopamine::Kelly()};
+    int maxSubjMin = 30;
+    for (int i = 0; i < 4; ++i) {
+        if (liveStats_.subjectMinutes[i] > maxSubjMin) maxSubjMin = liveStats_.subjectMinutes[i];
+    }
+
+    Gdiplus::StringFormat rFmt;
+    rFmt.SetAlignment(Gdiplus::StringAlignmentFar);
+    rFmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
+
+    for (int i = 0; i < 4; ++i) {
+        float ry = board.Y + 112.0f + i * 21.5f;
+        g.DrawString(subjNames[i], -1, fBar.get(), Gdiplus::PointF(board.X + 13.0f, ry), &inkBr);
+
+        Gdiplus::RectF trackRc(board.X + 48.0f, ry + 3.0f, 116.0f, 11.5f);
+        Gdiplus::SolidBrush trackBg(Gdiplus::Color(255, 234, 236, 242));
+        CollageArt::fillRound(g, trackBg, trackRc, 5.5f);
+
+        float ratio = static_cast<float>(liveStats_.subjectMinutes[i]) / static_cast<float>(maxSubjMin);
+        if (liveStats_.subjectMinutes[i] > 0) {
+            float fw = (std::max)(12.0f, trackRc.Width * ratio);
+            Gdiplus::SolidBrush fillBr(subjCols[i]);
+            CollageArt::fillRound(g, fillBr, Gdiplus::RectF(trackRc.X, trackRc.Y, fw, trackRc.Height), 5.5f);
+        }
+        Gdiplus::Pen trackRim(Dopamine::Ink(), 1.3f);
+        CollageArt::strokeRound(g, trackRim, trackRc, 5.5f);
+
+        std::wstring mTxt = std::to_wstring(liveStats_.subjectMinutes[i]) + L"m";
+        g.DrawString(mTxt.c_str(), -1, fBar.get(),
+                     Gdiplus::RectF(trackRc.GetRight() + 2.0f, ry - 1.0f, 44.0f, 18.0f), &rFmt, &inkBr);
+    }
+
+    // 角落斜贴荧光潮牌贴纸（致敬 Pinterest ASPECT 荧光绿椭圆贴纸与 ALL IN 贴纸）
+    CollageArt::labelSticker(g, Gdiplus::PointF(board.GetRight() - 10.0f, board.Y - 4.0f),
+                             L"ALL IN ★", 9.0f, Dopamine::Lime(), Dopamine::Ink(), 11.0f);
+    std::wstring ptsSticker = L"+" + std::to_wstring(liveStats_.totalPoints) + L" PTS";
+    CollageArt::labelSticker(g, Gdiplus::PointF(-106.0f, 84.0f),
+                             ptsSticker, -8.0f, Dopamine::Sunny(), Dopamine::Ink(), 11.0f);
 
     g.Restore(st);
 }

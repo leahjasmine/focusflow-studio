@@ -36,10 +36,10 @@ InputDialog::InputDialog(HWND parent,
       hBgBrush_(CreateSolidBrush(RGB(255, 255, 255))),
       confirmed_(false),
       closed_(false) {
-    hFont_ = CreateFontW(-15, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+    hFont_ = CreateFontW(-16, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
                          DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
                          CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS,
-                         CollageArt::gdiFontName(CollageArt::FontRole::Editorial));
+                         CollageArt::gdiFontName(CollageArt::FontRole::Poster));
 }
 
 InputDialog::~InputDialog() {
@@ -65,8 +65,8 @@ bool InputDialog::run() {
 
     RECT prc = {200, 200, 900, 700};
     if (parent_ && IsWindow(parent_)) GetWindowRect(parent_, &prc);
-    int w = 420;
-    int h = 195;
+    int w = 452;
+    int h = 210;
     int x = prc.left + ((prc.right - prc.left) - w) / 2;
     int y = prc.top + ((prc.bottom - prc.top) - h) / 2;
 
@@ -109,27 +109,27 @@ LRESULT CALLBACK InputDialog::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
             HINSTANCE hInst = GetModuleHandleW(nullptr);
             HWND hLbl = CreateWindowExW(0, L"STATIC", self->label_.c_str(),
                                         WS_CHILD | WS_VISIBLE,
-                                        22, 20, 368, 24, hwnd, nullptr, hInst, nullptr);
+                                        22, 18, 400, 28, hwnd, nullptr, hInst, nullptr);
             SendMessageW(hLbl, WM_SETFONT, reinterpret_cast<WPARAM>(self->hFont_), TRUE);
 
             self->edtInput_ = CreateWindowExW(
                 WS_EX_CLIENTEDGE, L"EDIT", self->value_.c_str(),
                 WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL,
-                22, 52, 362, 28, hwnd,
+                22, 54, 392, 32, hwnd,
                 reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_PROMPT_EDIT)), hInst, nullptr);
             SendMessageW(self->edtInput_, WM_SETFONT, reinterpret_cast<WPARAM>(self->hFont_), TRUE);
 
             HWND hOk = CreateWindowExW(
                 0, L"BUTTON", L"确定",
                 WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON,
-                198, 102, 88, 32, hwnd,
+                214, 110, 96, 34, hwnd,
                 reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_PROMPT_OK)), hInst, nullptr);
             SendMessageW(hOk, WM_SETFONT, reinterpret_cast<WPARAM>(self->hFont_), TRUE);
 
             HWND hCancel = CreateWindowExW(
                 0, L"BUTTON", L"取消",
                 WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
-                296, 102, 88, 32, hwnd,
+                318, 110, 96, 34, hwnd,
                 reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_PROMPT_CANCEL)), hInst, nullptr);
             SendMessageW(hCancel, WM_SETFONT, reinterpret_cast<WPARAM>(self->hFont_), TRUE);
 

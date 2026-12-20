@@ -19,7 +19,6 @@ set(SOURCES
     src/InputDialog.cpp
     src/MainWindow.cpp
     src/main.cpp
-    resources/fonts.rc
 )
 
 add_executable(FocusFlowStudio WIN32 ${SOURCES})

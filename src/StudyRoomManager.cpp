@@ -10,7 +10,8 @@ StudyRoomManager::StudyRoomManager(const std::string& dataDir)
       historyPath_(dataDir + "\\history.dat"),
       configPath_(dataDir + "\\config.dat"),
       playlistPath_(dataDir + "\\playlist.dat"),
-      timer_(25),
+      fallbackTimer_(25),
+      lastStudySceneIndex_(0),
       selectedTaskId_(-1) {}
 
 void StudyRoomManager::initPolymorphicScenes() {
@@ -20,6 +21,14 @@ void StudyRoomManager::initPolymorphicScenes() {
     scenes_.push_back(std::make_unique<AmberCafeScene>());
     scenes_.push_back(std::make_unique<ForestBonsaiScene>());
     scenes_.push_back(std::make_unique<MaydayCabinScene>());
+    scenes_.push_back(std::make_unique<FocusArchiveScene>());
+
+    // 每个自习室场景分配独立计时器，初始时长采用该场景专属策划时长（50m / 90m / 25m / 40m）
+    sceneTimers_.clear();
+    sceneTimers_.reserve(scenes_.size());
+    for (const auto& sc : scenes_) {
+        sceneTimers_.emplace_back(sc->getDefaultFocusMinutes());
+    }
 }
 
 void StudyRoomManager::initialize() {
@@ -36,7 +45,12 @@ void StudyRoomManager::initialize() {
         }
     }
 
-    timer_.setFocusDurationMinutes(config_.defaultFocusMinutes);
+    if (config_.activeSceneIndex >= 0 &&
+        config_.activeSceneIndex < static_cast<int>(scenes_.size()) &&
+        !scenes_[static_cast<size_t>(config_.activeSceneIndex)]->isMusicRelaxScene() &&
+        !scenes_[static_cast<size_t>(config_.activeSceneIndex)]->isSummaryOverviewScene()) {
+        lastStudySceneIndex_ = config_.activeSceneIndex;
+    }
     StudyTask::setGlobalCompletedPomodoros(config_.totalPomodoroCount);
 
     bool hasTasks = false;
@@ -64,6 +78,7 @@ void StudyRoomManager::initialize() {
         }
     }
 
+    syncAllScenesLiveStats();
     saveAll();
 }
 
@@ -84,11 +99,21 @@ const StudyScene& StudyRoomManager::getActiveScene() const {
     return getSceneAt(static_cast<size_t>(config_.activeSceneIndex));
 }
 
+const StudyScene& StudyRoomManager::getActiveStudyScene() const {
+    int idx = lastStudySceneIndex_;
+    if (idx < 0 || idx >= static_cast<int>(scenes_.size())) idx = 0;
+    return getSceneAt(static_cast<size_t>(idx));
+}
+
 void StudyRoomManager::setActiveSceneIndex(int index) {
     if (scenes_.empty()) return;
     int n = static_cast<int>(scenes_.size());
     int wrapped = ((index % n) + n) % n;
     config_.activeSceneIndex = wrapped;
+    if (!scenes_[static_cast<size_t>(wrapped)]->isMusicRelaxScene() &&
+        !scenes_[static_cast<size_t>(wrapped)]->isSummaryOverviewScene()) {
+        lastStudySceneIndex_ = wrapped;
+    }
     FileStorage::saveConfig(configPath_, config_);
 }
 
@@ -146,6 +171,7 @@ void StudyRoomManager::toggleTaskFinishedById(int taskId) {
         throw OutOfBoundsException("未找到 ID=#" + std::to_string(taskId) + " 的学习任务！");
     }
     t->toggleFinished();
+    syncAllScenesLiveStats();
     saveAll();
 }
 
@@ -198,14 +224,91 @@ std::vector<const StudyTask*> StudyRoomManager::queryTasks(const std::wstring& t
     return out;
 }
 
+PomodoroTimer& StudyRoomManager::getTimer() {
+    if (sceneTimers_.empty()) return fallbackTimer_;
+    int idx = config_.activeSceneIndex;
+    if (idx < 0 || idx >= static_cast<int>(sceneTimers_.size())) idx = 0;
+    if (scenes_[static_cast<size_t>(idx)]->isMusicRelaxScene() ||
+        scenes_[static_cast<size_t>(idx)]->isSummaryOverviewScene()) {
+        idx = lastStudySceneIndex_;
+        if (idx < 0 || idx >= static_cast<int>(sceneTimers_.size())) idx = 0;
+    }
+    return sceneTimers_[static_cast<size_t>(idx)];
+}
+
+const PomodoroTimer& StudyRoomManager::getTimer() const {
+    if (sceneTimers_.empty()) return fallbackTimer_;
+    int idx = config_.activeSceneIndex;
+    if (idx < 0 || idx >= static_cast<int>(sceneTimers_.size())) idx = 0;
+    if (scenes_[static_cast<size_t>(idx)]->isMusicRelaxScene() ||
+        scenes_[static_cast<size_t>(idx)]->isSummaryOverviewScene()) {
+        idx = lastStudySceneIndex_;
+        if (idx < 0 || idx >= static_cast<int>(sceneTimers_.size())) idx = 0;
+    }
+    return sceneTimers_[static_cast<size_t>(idx)];
+}
+
+PomodoroTimer& StudyRoomManager::getSceneTimer(size_t sceneIndex) {
+    if (sceneIndex >= sceneTimers_.size()) {
+        throw OutOfBoundsException("访问场景独立计时器越界：index=" + std::to_string(sceneIndex));
+    }
+    return sceneTimers_[sceneIndex];
+}
+
+const PomodoroTimer& StudyRoomManager::getSceneTimer(size_t sceneIndex) const {
+    if (sceneIndex >= sceneTimers_.size()) {
+        throw OutOfBoundsException("访问场景独立计时器越界：index=" + std::to_string(sceneIndex));
+    }
+    return sceneTimers_[sceneIndex];
+}
+
 void StudyRoomManager::applyCustomFocusMinutes(int minutes) {
-    timer_.setFocusDurationMinutes(minutes);
+    getTimer().setFocusDurationMinutes(minutes);
     config_.defaultFocusMinutes = minutes;
     FileStorage::saveConfig(configPath_, config_);
 }
 
+int StudyRoomManager::getSceneFocusedMinutes(size_t sceneIndex) const {
+    if (sceneIndex >= scenes_.size()) return 0;
+    std::wstring targetName = scenes_[sceneIndex]->getSceneName();
+    int sum = 0;
+    for (const auto& r : history_) {
+        bool match = (r.sceneName == targetName);
+        if (!match) {
+            if (sceneIndex == 0 && r.sceneName.find(L"深夜考研") != std::wstring::npos) match = true;
+            else if (sceneIndex == 1 && r.sceneName.find(L"雨夜") != std::wstring::npos) match = true;
+            else if (sceneIndex == 2 && r.sceneName.find(L"早咖") != std::wstring::npos) match = true;
+            else if (sceneIndex == 3 && r.sceneName.find(L"绿植") != std::wstring::npos) match = true;
+            else if (sceneIndex == 4 && r.sceneName.find(L"五月天") != std::wstring::npos) match = true;
+        }
+        if (match) sum += r.durationMinutes;
+    }
+    return sum;
+}
+
+void StudyRoomManager::syncAllScenesLiveStats() {
+    SceneLiveStats st;
+    st.totalFocusedMinutes = getTotalFocusedMinutes();
+    st.todayFocusedMinutes = getTodayFocusedMinutes();
+    st.totalPomodoros      = config_.totalPomodoroCount;
+    st.totalPoints         = config_.totalFocusPoints;
+    st.activeDays          = getActiveStudyDaysCount();
+    st.daysUntilExam       = getDaysUntilExam();
+    for (size_t i = 0; i < 6 && i < scenes_.size(); ++i) {
+        st.sceneMinutes[i] = getSceneFocusedMinutes(i);
+    }
+    auto breakdown = getSubjectFocusBreakdown();
+    for (size_t i = 0; i < 4 && i < breakdown.size(); ++i) {
+        st.subjectMinutes[i] = breakdown[i].minutes;
+    }
+    for (auto& sc : scenes_) {
+        if (sc) sc->updateLiveStats(st);
+    }
+}
+
 std::wstring StudyRoomManager::completeCurrentFocusSession(bool /*manualEarlyFinish*/) {
-    int mins = timer_.getFocusDurationMinutes();
+    PomodoroTimer& curTimer = getTimer();
+    int mins = curTimer.getFocusDurationMinutes();
     const StudyScene& scene = getActiveScene();
     int points = static_cast<int>(mins * scene.getFocusScoreMultiplier() + 0.5);
 
@@ -241,8 +344,9 @@ std::wstring StudyRoomManager::completeCurrentFocusSession(bool /*manualEarlyFin
     rec.earnedPoints    = points;
     history_.insert(history_.begin(), rec);
 
-    // 完成专注后自动切入 5 分钟课间小憩待命（用户也可随时切回专注）
-    timer_.resetCurrentPhase();
+    // 完成专注后重置当前场景独立计时器并同步全场景实时数据
+    curTimer.resetCurrentPhase();
+    syncAllScenesLiveStats();
     saveAll();
 
     return polySettlementMsg + L"\r\n场景加成（" + scene.getSceneName() +
@@ -257,6 +361,7 @@ void StudyRoomManager::setExamTargetDate(const std::wstring& dateStr) {
         throw InvalidInputException(err);
     }
     config_.examDate = clean;
+    syncAllScenesLiveStats();
     FileStorage::saveConfig(configPath_, config_);
 }
 
@@ -280,6 +385,57 @@ int StudyRoomManager::getTodayFocusedMinutes() const {
     return sum;
 }
 
+int StudyRoomManager::getTotalFocusedMinutes() const {
+    int sum = 0;
+    for (const auto& r : history_) {
+        sum += r.durationMinutes;
+    }
+    return sum;
+}
+
+int StudyRoomManager::getActiveStudyDaysCount() const {
+    std::vector<std::wstring> days;
+    for (const auto& r : history_) {
+        if (r.finishedAt.size() >= 10) {
+            std::wstring d = r.finishedAt.substr(0, 10);
+            if (std::find(days.begin(), days.end(), d) == days.end()) {
+                days.push_back(d);
+            }
+        }
+    }
+    return static_cast<int>(days.size());
+}
+
+std::vector<SubjectFocusSummary> StudyRoomManager::getSubjectFocusBreakdown() const {
+    std::vector<SubjectFocusSummary> res = {
+        {L"#考研数学", 0, 0},
+        {L"#考研英语", 0, 0},
+        {L"#考研政治", 0, 0},
+        {L"#专业课",   0, 0}
+    };
+    SubjectFocusSummary other{L"#自由专注", 0, 0};
+
+    for (const auto& r : history_) {
+        bool matched = false;
+        for (auto& item : res) {
+            if (r.subjectTag == item.subject) {
+                item.minutes += r.durationMinutes;
+                item.sessions += 1;
+                matched = true;
+                break;
+            }
+        }
+        if (!matched) {
+            other.minutes += r.durationMinutes;
+            other.sessions += 1;
+        }
+    }
+    if (other.minutes > 0) {
+        res.push_back(other);
+    }
+    return res;
+}
+
 void StudyRoomManager::importTasksFromFile(const std::string& externalFile) {
     auto imported = FileStorage::loadTasks(externalFile);
     if (imported.empty()) {
@@ -290,6 +446,7 @@ void StudyRoomManager::importTasksFromFile(const std::string& externalFile) {
         StudyTask::resetNextId(StudyTask::peekNextId() + 1);
         tasks_.push_back(std::move(item));
     }
+    syncAllScenesLiveStats();
     saveAll();
 }
 
@@ -330,9 +487,12 @@ void StudyRoomManager::seedDefaultExamTasks() {
 void StudyRoomManager::seedDefaultHistory() {
     history_.clear();
     std::wstring today = StringUtils::currentDateString();
-    history_.push_back({today + L" 14:30", L"深夜考研自习室", L"高数多元微分与二重积分强化刷题", L"#考研数学", 25, 31});
-    history_.push_back({today + L" 10:45", L"雨夜静音图书馆", L"2024年英语一阅读理解 Text 1-4 全真限时", L"#考研英语", 50, 60});
-    history_.push_back({today + L" 08:30", L"街角早咖自习舱", L"墨墨背考研核心高频词汇 150 个", L"#考研英语", 25, 29});
+    history_.push_back({today + L" 14:30", L"深夜考研室", L"高数多元微分与二重积分强化刷题", L"#考研数学", 50, 63});
+    history_.push_back({today + L" 10:45", L"雨夜图书馆", L"2024年英语一阅读理解 Text 1-4 全真限时", L"#考研英语", 90, 117});
+    history_.push_back({today + L" 08:30", L"早咖自习舱", L"墨墨背考研核心高频词汇 150 个", L"#考研英语", 25, 29});
+    history_.push_back({L"2026-12-19 20:15", L"绿植储物柜", L"数据结构红黑树与图最短路径手写代码复盘", L"#专业课", 80, 96});
+    history_.push_back({L"2026-12-19 15:20", L"绿植储物柜", L"肖秀荣四套卷马原分析题核心背诵", L"#考研政治", 40, 48});
+    history_.push_back({L"2026-12-18 19:00", L"深夜考研室", L"高数多元微分与二重积分强化刷题", L"#考研数学", 50, 63});
 }
 
 } // namespace FocusFlow

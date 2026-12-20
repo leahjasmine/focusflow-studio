@@ -11,6 +11,12 @@
 
 namespace FocusFlow {
 
+struct SubjectFocusSummary {
+    std::wstring subject;
+    int minutes;
+    int sessions;
+};
+
 /**
  * @brief 考研自习室与番茄钟核心业务控制器 (StudyRoomManager)
  * 聚合多态场景列表、多态考研任务列表、番茄钟状态机及专注打卡流水，
@@ -27,7 +33,9 @@ public:
     size_t getSceneCount() const { return scenes_.size(); }
     const StudyScene& getSceneAt(size_t index) const;
     const StudyScene& getActiveScene() const;
+    const StudyScene& getActiveStudyScene() const;
     int getActiveSceneIndex() const { return config_.activeSceneIndex; }
+    int getLastStudySceneIndex() const { return lastStudySceneIndex_; }
     void setActiveSceneIndex(int index);
 
     // ================= 考研任务多态管理 =================
@@ -46,11 +54,15 @@ public:
     int getSelectedTaskId() const { return selectedTaskId_; }
     void setSelectedTaskId(int taskId) { selectedTaskId_ = taskId; }
 
-    // ================= 番茄钟与专注打卡结算 =================
-    PomodoroTimer& getTimer() { return timer_; }
-    const PomodoroTimer& getTimer() const { return timer_; }
+    // ================= 番茄钟与专注打卡结算（各场景独立计时器） =================
+    PomodoroTimer& getTimer();
+    const PomodoroTimer& getTimer() const;
+    PomodoroTimer& getSceneTimer(size_t sceneIndex);
+    const PomodoroTimer& getSceneTimer(size_t sceneIndex) const;
 
     void applyCustomFocusMinutes(int minutes);
+    int getSceneFocusedMinutes(size_t sceneIndex) const;
+    void syncAllScenesLiveStats();
 
     /**
      * @brief 完成一轮专注（自动倒计时归零或用户点击“提前打卡完成”时调用）
@@ -64,6 +76,9 @@ public:
     int getDaysUntilExam() const;
 
     int getTodayFocusedMinutes() const;
+    int getTotalFocusedMinutes() const;
+    int getActiveStudyDaysCount() const;
+    std::vector<SubjectFocusSummary> getSubjectFocusBreakdown() const;
     const std::vector<FocusSessionRecord>& getHistory() const { return history_; }
 
     void importTasksFromFile(const std::string& externalFile);
@@ -85,10 +100,12 @@ private:
     std::string playlistPath_;
 
     std::vector<std::unique_ptr<StudyScene>> scenes_;
+    std::vector<PomodoroTimer> sceneTimers_;
     std::vector<std::unique_ptr<StudyTask>> tasks_;
     std::vector<FocusSessionRecord> history_;
     UserRoomConfig config_;
-    PomodoroTimer timer_;
+    PomodoroTimer fallbackTimer_;
+    int lastStudySceneIndex_;
     int selectedTaskId_;
 };
 

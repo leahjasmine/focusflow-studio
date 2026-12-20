@@ -18,9 +18,9 @@ enum class AppPage {
 };
 
 enum class SettingsTab {
-    Tasks    = 0, // 01 冲刺手账
-    Playlist = 1, // 02 木屋唱片架
-    History  = 2  // 03 打卡日历簿
+    Tasks    = 0, // 01 冲刺任务
+    Playlist = 1, // 02 木屋歌单
+    History  = 2  // 03 专注汇总
 };
 
 /**
@@ -64,12 +64,15 @@ private:
     void ensureBackBuffer(HDC refDC, int w, int h);
     void rebuildStageBackdropCache(int w, int h);
     void rebuildSettingsBackdropCache(int w, int h);
+    void invalidateBackdropCaches();
     void startAnimTimer();
     void stopAnimTimerIfSettled();
 
     void navigateToPage(AppPage targetPage, SettingsTab targetTab = SettingsTab::Tasks);
+    void switchSettingsTab(SettingsTab targetTab);
     void onAnimTick();
     void onPomodoroSecondTick();
+    bool confirmLeaveRunningScene(int targetSceneIndex);
     void glideToScene(int sceneIndex, int directionHint = 0);
     void toggleCabinDoor();
 
@@ -78,8 +81,10 @@ private:
     void drawFullImmersiveHome(Gdiplus::Graphics& g, int w, int h, float slideOffsetX);
     void drawHomeStudyDock(Gdiplus::Graphics& g, const Gdiplus::RectF& dockRc, const ScenePalette& pal);
     void drawHomeCabinMusicDock(Gdiplus::Graphics& g, const Gdiplus::RectF& dockRc);
+    void drawHomeSummaryDock(Gdiplus::Graphics& g, const Gdiplus::RectF& dockRc);
 
     void drawInsEditorialSettings(Gdiplus::Graphics& g, int w, int h, float slideOffsetX);
+    void drawFocusSummarySection(Gdiplus::Graphics& g, float left, float top, float width);
     void drawOwnerDrawButton(const DRAWITEMSTRUCT* dis);
     void drawOwnerDrawListBoxRow(const DRAWITEMSTRUCT* dis);
 

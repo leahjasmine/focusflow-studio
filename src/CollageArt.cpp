@@ -23,35 +23,6 @@ bool familyAvailable(const wchar_t* name) {
     return ff.GetLastStatus() == Gdiplus::Ok && ff.IsAvailable();
 }
 
-std::unique_ptr<Gdiplus::PrivateFontCollection> g_pfc;
-std::vector<HANDLE> g_gdiFontHandles;
-bool g_hasSmiley  = false;
-bool g_hasKuaiLe  = false;
-bool g_hasXiaoWei = false;
-
-bool loadEmbeddedOrDiskFont(UINT resId, const std::wstring& diskPath) {
-    HRSRC hr = FindResourceW(nullptr, MAKEINTRESOURCEW(resId), RT_RCDATA);
-    if (hr) {
-        HGLOBAL hg = LoadResource(nullptr, hr);
-        DWORD sz   = SizeofResource(nullptr, hr);
-        const void* ptr = hg ? LockResource(hg) : nullptr;
-        if (ptr && sz > 0 && g_pfc) {
-            g_pfc->AddMemoryFont(ptr, static_cast<INT>(sz));
-            DWORD nFonts = 0;
-            HANDLE h = AddFontMemResourceEx(const_cast<void*>(ptr), sz, nullptr, &nFonts);
-            if (h) g_gdiFontHandles.push_back(h);
-            return true;
-        }
-    }
-    DWORD attr = GetFileAttributesW(diskPath.c_str());
-    if (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY) && g_pfc) {
-        g_pfc->AddFontFile(diskPath.c_str());
-        AddFontResourceExW(diskPath.c_str(), FR_PRIVATE, 0);
-        return true;
-    }
-    return false;
-}
-
 Gdiplus::PointF rotatePt(const Gdiplus::PointF& p, const Gdiplus::PointF& c, float deg) {
     float rad = deg * kPi / 180.0f;
     float cs = std::cos(rad);
@@ -143,42 +114,7 @@ void CollageArt::iosSwitch(Gdiplus::Graphics& g, const Gdiplus::RectF& rc, float
     g.FillEllipse(&knob, x, rc.Y + pad, d, d);
 }
 
-// ==================== 字体回退与 Pinterest 开源中文字体 ====================
-
-void CollageArt::initFonts(const std::wstring& exeDir) {
-    shutdownFonts();
-    g_pfc = std::make_unique<Gdiplus::PrivateFontCollection>();
-
-    loadEmbeddedOrDiskFont(101, exeDir + L"\\fonts\\SmileySans-Oblique.ttf");
-    loadEmbeddedOrDiskFont(102, exeDir + L"\\fonts\\ZCOOLKuaiLe-Regular.ttf");
-    loadEmbeddedOrDiskFont(103, exeDir + L"\\fonts\\ZCOOLXiaoWei-Regular.ttf");
-
-    INT count = g_pfc->GetFamilyCount();
-    if (count > 0) {
-        std::vector<Gdiplus::FontFamily> fams(static_cast<size_t>(count));
-        INT found = 0;
-        if (g_pfc->GetFamilies(count, fams.data(), &found) == Gdiplus::Ok) {
-            wchar_t fname[LF_FACESIZE] = {0};
-            for (INT i = 0; i < found; ++i) {
-                if (fams[static_cast<size_t>(i)].GetFamilyName(fname) == Gdiplus::Ok) {
-                    std::wstring name(fname);
-                    if (name.find(L"Smiley Sans") != std::wstring::npos) g_hasSmiley = true;
-                    else if (name.find(L"KuaiLe") != std::wstring::npos) g_hasKuaiLe = true;
-                    else if (name.find(L"XiaoWei") != std::wstring::npos) g_hasXiaoWei = true;
-                }
-            }
-        }
-    }
-}
-
-void CollageArt::shutdownFonts() {
-    for (HANDLE h : g_gdiFontHandles) {
-        if (h) RemoveFontMemResourceEx(h);
-    }
-    g_gdiFontHandles.clear();
-    g_pfc.reset();
-    g_hasSmiley = g_hasKuaiLe = g_hasXiaoWei = false;
-}
+// ==================== 苹果风 + 美式拼贴字体族 ====================
 
 const wchar_t* CollageArt::bubbleFamily() {
     static const wchar_t* chosen = nullptr;
@@ -195,7 +131,7 @@ const wchar_t* CollageArt::bubbleFamily() {
 const wchar_t* CollageArt::displayFamily() {
     static const wchar_t* chosen = nullptr;
     if (!chosen) {
-        const wchar_t* candidates[] = {L"Segoe UI Variable Display", L"Segoe UI"};
+        const wchar_t* candidates[] = {L"SF Pro Display", L"SF Pro Text", L"Segoe UI Variable Display", L"Segoe UI"};
         chosen = L"Arial";
         for (const wchar_t* c : candidates) {
             if (familyAvailable(c)) { chosen = c; break; }
@@ -205,45 +141,48 @@ const wchar_t* CollageArt::displayFamily() {
 }
 
 const wchar_t* CollageArt::cjkFamily(FontRole role) {
-    if (role == FontRole::Poster) {
-        if (g_hasSmiley) return L"Smiley Sans Oblique";
-        static const wchar_t* posterFallback = nullptr;
-        if (!posterFallback) {
-            const wchar_t* cands[] = {L"Source Han Serif SC Heavy", L"Noto Sans SC Black", L"STHupo", L"Noto Sans SC", L"YouYuan"};
-            posterFallback = L"Microsoft YaHei UI";
-            for (const wchar_t* c : cands) { if (familyAvailable(c)) { posterFallback = c; break; } }
+    if (role == FontRole::Heavy) {
+        static const wchar_t* appleHeavy = nullptr;
+        if (!appleHeavy) {
+            const wchar_t* cands[] = {
+                L"PingFang SC", L"PingFangSC-Semibold", L"Hiragino Sans GB",
+                L"Noto Sans SC Black", L"Noto Sans SC Medium", L"Noto Sans SC", L"Microsoft YaHei UI"
+            };
+            appleHeavy = L"Microsoft YaHei UI";
+            for (const wchar_t* c : cands) { if (familyAvailable(c)) { appleHeavy = c; break; } }
         }
-        return posterFallback;
+        return appleHeavy;
     }
-    if (role == FontRole::Sticker) {
-        if (g_hasKuaiLe) return L"ZCOOL KuaiLe";
-        static const wchar_t* stickerFallback = nullptr;
-        if (!stickerFallback) {
-            const wchar_t* cands[] = {L"STHupo", L"YouYuan", L"Source Han Serif SC Heavy", L"Noto Sans SC"};
-            stickerFallback = L"Microsoft YaHei UI";
-            for (const wchar_t* c : cands) { if (familyAvailable(c)) { stickerFallback = c; break; } }
+    if (role == FontRole::Poster || role == FontRole::Sticker) {
+        static const wchar_t* appleMedium = nullptr;
+        if (!appleMedium) {
+            const wchar_t* cands[] = {
+                L"PingFang SC", L"PingFangSC-Medium", L"Hiragino Sans GB",
+                L"Noto Sans SC Medium", L"Noto Sans SC", L"DengXian", L"Microsoft YaHei UI"
+            };
+            appleMedium = L"Microsoft YaHei UI";
+            for (const wchar_t* c : cands) { if (familyAvailable(c)) { appleMedium = c; break; } }
         }
-        return stickerFallback;
+        return appleMedium;
     }
-    if (g_hasXiaoWei) return L"ZCOOL XiaoWei";
-    static const wchar_t* editorialFallback = nullptr;
-    if (!editorialFallback) {
-        const wchar_t* cands[] = {L"Noto Serif SC SemiBold", L"Noto Serif SC", L"STZhongsong", L"SimSun"};
-        editorialFallback = L"Microsoft YaHei UI";
-        for (const wchar_t* c : cands) { if (familyAvailable(c)) { editorialFallback = c; break; } }
+    static const wchar_t* appleRegular = nullptr;
+    if (!appleRegular) {
+        const wchar_t* cands[] = {
+            L"PingFang SC", L"PingFangSC-Regular", L"Hiragino Sans GB",
+            L"Noto Sans SC Medium", L"Noto Sans SC", L"DengXian", L"Microsoft YaHei UI"
+        };
+        appleRegular = L"Microsoft YaHei UI";
+        for (const wchar_t* c : cands) { if (familyAvailable(c)) { appleRegular = c; break; } }
     }
-    return editorialFallback;
+    return appleRegular;
 }
 
-const Gdiplus::FontCollection* CollageArt::cjkCollection(FontRole role) {
-    if (role == FontRole::Poster && g_hasSmiley) return g_pfc.get();
-    if (role == FontRole::Sticker && g_hasKuaiLe) return g_pfc.get();
-    if (role == FontRole::Editorial && g_hasXiaoWei) return g_pfc.get();
+const Gdiplus::FontCollection* CollageArt::cjkCollection(FontRole /*role*/) {
     return nullptr;
 }
 
 std::unique_ptr<Gdiplus::Font> CollageArt::createCjkFont(FontRole role, float px, int style) {
-    return std::make_unique<Gdiplus::Font>(cjkFamily(role), px, style, Gdiplus::UnitPixel, cjkCollection(role));
+    return std::make_unique<Gdiplus::Font>(cjkFamily(role), px, style, Gdiplus::UnitPixel);
 }
 
 const wchar_t* CollageArt::gdiFontName(FontRole role) {
@@ -507,17 +446,18 @@ void CollageArt::labelSticker(Gdiplus::Graphics& g, const Gdiplus::PointF& c, co
     Gdiplus::GraphicsState st = g.Save();
     g.TranslateTransform(c.X, c.Y);
     g.RotateTransform(angleDeg);
-    auto f = createCjkFont(FontRole::Sticker, fontPx + 1.0f, Gdiplus::FontStyleRegular);
+    float px = fontPx + 1.5f;
+    auto f = createCjkFont(FontRole::Sticker, px, Gdiplus::FontStyleBold);
     Gdiplus::RectF m;
     g.MeasureString(text.c_str(), -1, f.get(), Gdiplus::PointF(0.0f, 0.0f), &m);
-    float w = m.Width + fontPx * 0.95f;
-    float h = fontPx * 1.85f;
+    float w = m.Width + px * 1.0f;
+    float h = px * 1.82f;
     Gdiplus::RectF rc(-w * 0.5f, -h * 0.5f, w, h);
     Gdiplus::SolidBrush sh(Dopamine::Ink(230));
-    fillRound(g, sh, Gdiplus::RectF(rc.X + 2.0f, rc.Y + 2.5f, rc.Width, rc.Height), h * 0.32f);
+    fillRound(g, sh, Gdiplus::RectF(rc.X + 2.2f, rc.Y + 2.8f, rc.Width, rc.Height), h * 0.32f);
     Gdiplus::SolidBrush b(bg);
     fillRound(g, b, rc, h * 0.32f);
-    Gdiplus::Pen pen(Dopamine::Ink(), 1.6f);
+    Gdiplus::Pen pen(Dopamine::Ink(), 1.8f);
     strokeRound(g, pen, rc, h * 0.32f);
     Gdiplus::SolidBrush tb(ink);
     Gdiplus::StringFormat fmt;

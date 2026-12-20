@@ -8,12 +8,26 @@
 namespace FocusFlow {
 
 struct ScenePalette {
-    Gdiplus::Color stageBaseBg;    // 舞台多巴胺主底色
-    Gdiplus::Color stageCardBg;    // 舞台中心拼贴画板底色
-    Gdiplus::Color primaryPop;     // 场景主高饱和强调色
-    Gdiplus::Color secondaryPop;   // 场景撞色副色
+    Gdiplus::Color stageBaseBg;      // 舞台多巴胺主底色
+    Gdiplus::Color stageCardBg;      // 舞台中心拼贴画板底色
+    Gdiplus::Color primaryPop;       // 场景主高饱和强调色
+    Gdiplus::Color secondaryPop;     // 场景撞色副色
     Gdiplus::Color stickerHighlight; // 贴纸亮色
-    Gdiplus::Color tagAccent;      // 右侧 #标签 强调色
+    Gdiplus::Color tagAccent;        // 右侧 #标签 强调色
+};
+
+/**
+ * @brief 同步给多态场景用于舞台实时贴纸与总览馆渲染的统计快照
+ */
+struct SceneLiveStats {
+    int totalFocusedMinutes = 0;
+    int todayFocusedMinutes = 0;
+    int totalPomodoros      = 0;
+    int totalPoints         = 0;
+    int activeDays          = 0;
+    int daysUntilExam       = 10;
+    int sceneMinutes[6]     = {0, 0, 0, 0, 0, 0};
+    int subjectMinutes[4]   = {0, 0, 0, 0}; // 数学 / 英语 / 政治 / 专业课
 };
 
 /**
@@ -40,8 +54,18 @@ public:
     virtual ScenePalette getPalette() const = 0;
     virtual double getFocusScoreMultiplier() const = 0;
 
+    // 各场景专属策划默认专注分钟数与策划主题说明（独立计时器初始值）
+    virtual int getDefaultFocusMinutes() const { return 25; }
+    virtual std::wstring getCuratedPlanTag() const { return L"标准番茄专注舱"; }
+
     // 是否为音乐放松室（五月天小木屋返回 true，支持推门交互与音乐播放舱）
     virtual bool isMusicRelaxScene() const { return false; }
+
+    // 是否为 Landing Page 累计专注总时长拼贴总览场景
+    virtual bool isSummaryOverviewScene() const { return false; }
+
+    void updateLiveStats(const SceneLiveStats& stats) { liveStats_ = stats; }
+    const SceneLiveStats& getLiveStats() const { return liveStats_; }
 
     /**
      * @brief 多态绘制美式拼贴风场景切换贴纸 Logo（白边模切贴纸 + 气泡描边字 + 迷你拼贴装饰）
@@ -71,6 +95,9 @@ public:
                                  float timeSec,
                                  float doorOpen01 = 0.0f,
                                  bool musicPlaying = false) const = 0;
+
+protected:
+    SceneLiveStats liveStats_;
 };
 
 /**
@@ -88,6 +115,8 @@ public:
     std::wstring getCompanionQuote() const override { return L"软木板上钉满目标贴纸，每一页真题都在发光。"; }
     ScenePalette getPalette() const override;
     double getFocusScoreMultiplier() const override { return 1.25; }
+    int getDefaultFocusMinutes() const override { return 50; }
+    std::wstring getCuratedPlanTag() const override { return L"50m 真题深潜舱 · 推荐高数/专业课大题攻坚"; }
 
     void renderCollageLogo(Gdiplus::Graphics& g, const Gdiplus::RectF& badgeRc,
                            bool isActive, bool isHovered, float timeSec) const override;
@@ -110,7 +139,9 @@ public:
     std::wstring getBottomSlogan() const override { return L"DEEP FLOW · 窗外雨声心流"; }
     std::wstring getCompanionQuote() const override { return L"雨点敲打玻璃窗，思路比任何时候都清晰。"; }
     ScenePalette getPalette() const override;
-    double getFocusScoreMultiplier() const override { return 1.20; }
+    double getFocusScoreMultiplier() const override { return 1.30; }
+    int getDefaultFocusMinutes() const override { return 90; }
+    std::wstring getCuratedPlanTag() const override { return L"90m 全真模考舱 · 推荐整套卷沉浸心流"; }
 
     void renderCollageLogo(Gdiplus::Graphics& g, const Gdiplus::RectF& badgeRc,
                            bool isActive, bool isHovered, float timeSec) const override;
@@ -134,7 +165,8 @@ public:
     std::wstring getCompanionQuote() const override { return L"多巴胺早咖唤醒大脑，英语阅读一篇全对。"; }
     ScenePalette getPalette() const override;
     double getFocusScoreMultiplier() const override { return 1.15; }
-
+    int getDefaultFocusMinutes() const override { return 25; }
+    std::wstring getCuratedPlanTag() const override { return L"25m 早咖快冲舱 · 推荐高频单词与晨读唤醒"; }
     void renderCollageLogo(Gdiplus::Graphics& g, const Gdiplus::RectF& badgeRc,
                            bool isActive, bool isHovered, float timeSec) const override;
     void renderAmbientMotion(Gdiplus::Graphics& g, const Gdiplus::RectF& stageRc, float timeSec) const override;
@@ -156,7 +188,9 @@ public:
     std::wstring getBottomSlogan() const override { return L"STEADY STREAK · 稳步上岸"; }
     std::wstring getCompanionQuote() const override { return L"把每一天的小进步贴进储物柜，静待花开。"; }
     ScenePalette getPalette() const override;
-    double getFocusScoreMultiplier() const override { return 1.15; }
+    double getFocusScoreMultiplier() const override { return 1.20; }
+    int getDefaultFocusMinutes() const override { return 40; }
+    std::wstring getCuratedPlanTag() const override { return L"40m 记忆复盘舱 · 推荐政治背诵与错题整理"; }
 
     void renderCollageLogo(Gdiplus::Graphics& g, const Gdiplus::RectF& badgeRc,
                            bool isActive, bool isHovered, float timeSec) const override;
@@ -199,6 +233,32 @@ private:
                               const Gdiplus::Color& cheekCol,
                               int buddyKind,
                               float bounce);
+};
+
+/**
+ * @brief 派生场景 6：多巴胺时光总览馆 (FocusArchiveScene)
+ * Landing Page 专属总时长可视化场景：融合 Pinterest 美式小票 SUMMARY BLOCK、D-DAY 拍立得日历贴纸与邮票边框，
+ * 在主舞台直观展示累计专注总时长、今日进度、四大科目分布及各房间专注足迹！
+ */
+class FocusArchiveScene : public StudyScene {
+public:
+    int getSceneId() const override { return 5; }
+    std::wstring getSceneName() const override { return L"时光总览馆"; }
+    std::wstring getEnglishStickerWord() const override { return L"TOTAL"; }
+    std::wstring getPosterLine1() const override { return L"ALL IN"; }
+    std::wstring getPosterLine2() const override { return L"SUMMARY!"; }
+    std::wstring getBottomSlogan() const override { return L"FOCUS ARCHIVE · 每一分钟都算数"; }
+    std::wstring getCompanionQuote() const override { return L"把攒下的每一分钟贴成勋章，回头看全是上岸的足迹。"; }
+    ScenePalette getPalette() const override;
+    double getFocusScoreMultiplier() const override { return 1.00; }
+    bool isSummaryOverviewScene() const override { return true; }
+    std::wstring getCuratedPlanTag() const override { return L"累计专注总时长拼贴展馆 · 实时汇总全场景打卡数据"; }
+
+    void renderCollageLogo(Gdiplus::Graphics& g, const Gdiplus::RectF& badgeRc,
+                           bool isActive, bool isHovered, float timeSec) const override;
+    void renderAmbientMotion(Gdiplus::Graphics& g, const Gdiplus::RectF& stageRc, float timeSec) const override;
+    void renderHeroTotem(Gdiplus::Graphics& g, float centerX, float centerY, float scale,
+                         float timeSec, float doorOpen01 = 0.0f, bool musicPlaying = false) const override;
 };
 
 } // namespace FocusFlow

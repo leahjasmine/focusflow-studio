@@ -55,16 +55,15 @@ public:
     static void iosSwitch(Gdiplus::Graphics& g, const Gdiplus::RectF& rc, float knob01, const Gdiplus::Color& onColor);
 
     enum class FontRole {
-        Poster,     // 得意黑 Smiley Sans Oblique（潮酷标题/按钮/标签/数字）
-        Sticker,    // 站酷快乐体 ZCOOL KuaiLe（圆润可爱涂鸦贴纸字）
-        Editorial   // 站酷小薇体 ZCOOL XiaoWei（高级杂志宋体任务与文案）
+        Heavy,      // Mac 重黑体大数字/核心指标（PingFang SC Semibold / Noto Sans SC Black）
+        Poster,     // 苹果风加粗标题/按钮/标签（PingFang SC / Noto Sans SC Medium Bold）
+        Sticker,    // 拼贴贴纸加粗字（PingFang SC / Noto Sans SC Medium Bold）
+        Editorial   // 正文与任务列表（PingFang SC / Noto Sans SC Bold/Medium）
     };
 
-    // ---------- 字体生命周期与美式/Pinterest 字体族 ----------
-    static void initFonts(const std::wstring& exeDir);
-    static void shutdownFonts();
+    // ---------- 苹果与美式拼贴字体族 ----------
     static const wchar_t* bubbleFamily();   // Cooper Black → Arial Rounded MT Bold → Arial Black
-    static const wchar_t* displayFamily();  // Segoe UI Variable Display → Segoe UI
+    static const wchar_t* displayFamily();  // SF Pro Display → Segoe UI Variable Display → Segoe UI
     static const wchar_t* cjkFamily(FontRole role = FontRole::Editorial);
     static const Gdiplus::FontCollection* cjkCollection(FontRole role = FontRole::Editorial);
     static std::unique_ptr<Gdiplus::Font> createCjkFont(FontRole role, float px, int style = Gdiplus::FontStyleRegular);
