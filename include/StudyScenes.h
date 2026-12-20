@@ -31,6 +31,18 @@ struct SceneLiveStats {
 };
 
 /**
+ * @brief 三维场景切换与实时交互姿态参数 (Scene3DMotion)
+ * 驱动 6 大 3D 模型的轮播三维翻转、鼠标跟随视差、点击弹性反馈与专注运行态机械律动
+ */
+struct Scene3DMotion {
+    float carouselRel  = 0.0f;  // 轮播相对位移 (-1.2 ~ +1.2)，驱动 3D 旋转飞入飞出
+    float mouseYaw     = 0.0f;  // 鼠标水平视差 (-1 ~ +1)
+    float mousePitch   = 0.0f;  // 鼠标垂直视差 (-1 ~ +1)
+    float clickPulse   = 0.0f;  // 点击或切入时的弹性脉冲 (1.0 -> 0.0)
+    bool  timerRunning = false; // 当前场景番茄钟是否正在运行
+};
+
+/**
  * @brief 沉浸式自习与放松场景抽象基类 (StudyScene)
  * 体现面向对象继承与多态核心考点 1：
  * 5 个派生子类各自多态实现：
@@ -94,7 +106,8 @@ public:
                                  float scale,
                                  float timeSec,
                                  float doorOpen01 = 0.0f,
-                                 bool musicPlaying = false) const = 0;
+                                 bool musicPlaying = false,
+                                 const Scene3DMotion& motion = Scene3DMotion{}) const = 0;
 
 protected:
     SceneLiveStats liveStats_;
@@ -122,7 +135,8 @@ public:
                            bool isActive, bool isHovered, float timeSec) const override;
     void renderAmbientMotion(Gdiplus::Graphics& g, const Gdiplus::RectF& stageRc, float timeSec) const override;
     void renderHeroTotem(Gdiplus::Graphics& g, float centerX, float centerY, float scale,
-                         float timeSec, float doorOpen01 = 0.0f, bool musicPlaying = false) const override;
+                         float timeSec, float doorOpen01 = 0.0f, bool musicPlaying = false,
+                         const Scene3DMotion& motion = Scene3DMotion{}) const override;
 };
 
 /**
@@ -147,7 +161,8 @@ public:
                            bool isActive, bool isHovered, float timeSec) const override;
     void renderAmbientMotion(Gdiplus::Graphics& g, const Gdiplus::RectF& stageRc, float timeSec) const override;
     void renderHeroTotem(Gdiplus::Graphics& g, float centerX, float centerY, float scale,
-                         float timeSec, float doorOpen01 = 0.0f, bool musicPlaying = false) const override;
+                         float timeSec, float doorOpen01 = 0.0f, bool musicPlaying = false,
+                         const Scene3DMotion& motion = Scene3DMotion{}) const override;
 };
 
 /**
@@ -171,7 +186,8 @@ public:
                            bool isActive, bool isHovered, float timeSec) const override;
     void renderAmbientMotion(Gdiplus::Graphics& g, const Gdiplus::RectF& stageRc, float timeSec) const override;
     void renderHeroTotem(Gdiplus::Graphics& g, float centerX, float centerY, float scale,
-                         float timeSec, float doorOpen01 = 0.0f, bool musicPlaying = false) const override;
+                         float timeSec, float doorOpen01 = 0.0f, bool musicPlaying = false,
+                         const Scene3DMotion& motion = Scene3DMotion{}) const override;
 };
 
 /**
@@ -196,7 +212,8 @@ public:
                            bool isActive, bool isHovered, float timeSec) const override;
     void renderAmbientMotion(Gdiplus::Graphics& g, const Gdiplus::RectF& stageRc, float timeSec) const override;
     void renderHeroTotem(Gdiplus::Graphics& g, float centerX, float centerY, float scale,
-                         float timeSec, float doorOpen01 = 0.0f, bool musicPlaying = false) const override;
+                         float timeSec, float doorOpen01 = 0.0f, bool musicPlaying = false,
+                         const Scene3DMotion& motion = Scene3DMotion{}) const override;
 };
 
 /**
@@ -222,7 +239,8 @@ public:
                            bool isActive, bool isHovered, float timeSec) const override;
     void renderAmbientMotion(Gdiplus::Graphics& g, const Gdiplus::RectF& stageRc, float timeSec) const override;
     void renderHeroTotem(Gdiplus::Graphics& g, float centerX, float centerY, float scale,
-                         float timeSec, float doorOpen01 = 0.0f, bool musicPlaying = false) const override;
+                         float timeSec, float doorOpen01 = 0.0f, bool musicPlaying = false,
+                         const Scene3DMotion& motion = Scene3DMotion{}) const override;
 
 private:
     static void drawMojoBuddy(Gdiplus::Graphics& g,
@@ -258,7 +276,8 @@ public:
                            bool isActive, bool isHovered, float timeSec) const override;
     void renderAmbientMotion(Gdiplus::Graphics& g, const Gdiplus::RectF& stageRc, float timeSec) const override;
     void renderHeroTotem(Gdiplus::Graphics& g, float centerX, float centerY, float scale,
-                         float timeSec, float doorOpen01 = 0.0f, bool musicPlaying = false) const override;
+                         float timeSec, float doorOpen01 = 0.0f, bool musicPlaying = false,
+                         const Scene3DMotion& motion = Scene3DMotion{}) const override;
 };
 
 } // namespace FocusFlow

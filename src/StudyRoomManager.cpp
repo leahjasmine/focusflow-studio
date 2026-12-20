@@ -319,9 +319,15 @@ void StudyRoomManager::syncAllScenesLiveStats() {
     }
 }
 
-std::wstring StudyRoomManager::completeCurrentFocusSession(bool /*manualEarlyFinish*/) {
+std::wstring StudyRoomManager::completeCurrentFocusSession(bool manualEarlyFinish) {
     PomodoroTimer& curTimer = getTimer();
-    int mins = curTimer.getFocusDurationMinutes();
+    int elapsedSec = curTimer.getTotalPhaseSeconds() - curTimer.getRemainingSeconds();
+    if (manualEarlyFinish && elapsedSec < 180) {
+        throw InvalidInputException("专注时长不足 3 分钟最低有效打卡门槛，无法提前结算打卡！");
+    }
+    int mins = manualEarlyFinish
+        ? (std::max)(1, elapsedSec / 60)
+        : curTimer.getFocusDurationMinutes();
     const StudyScene& scene = getActiveScene();
     int points = static_cast<int>(mins * scene.getFocusScoreMultiplier() + 0.5);
 

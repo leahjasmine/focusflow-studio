@@ -78,6 +78,7 @@
     <ClInclude Include="include\MusicPlayer.h" />
     <ClInclude Include="include\PomodoroTimer.h" />
     <ClInclude Include="include\StringUtils.h" />
+    <ClInclude Include="include\Studio3D.h" />
     <ClInclude Include="include\StudyRoomManager.h" />
     <ClInclude Include="include\StudyScenes.h" />
     <ClInclude Include="include\StudyTasks.h" />
@@ -91,6 +92,7 @@
     <ClCompile Include="src\MusicPlayer.cpp" />
     <ClCompile Include="src\PomodoroTimer.cpp" />
     <ClCompile Include="src\StringUtils.cpp" />
+    <ClCompile Include="src\Studio3D.cpp" />
     <ClCompile Include="src\StudyRoomManager.cpp" />
     <ClCompile Include="src\StudyScenes.cpp" />
     <ClCompile Include="src\StudyTasks.cpp" />

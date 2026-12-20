@@ -204,10 +204,16 @@ MainWindow::MainWindow(StudyRoomManager& manager)
       animTimeSec_(0.0f),
       carouselCurrentPos_(static_cast<float>(manager.getActiveSceneIndex())),
       carouselTargetPos_(static_cast<float>(manager.getActiveSceneIndex())),
+      carouselVelocity_(0.0f),
       autoCarouselDemo_(false),
       autoSlideCooldown_(3.2f),
       cabinDoorCurrent_(0.0f),
       cabinDoorTarget_(0.0f),
+      mouseNormX_(0.0f),
+      mouseNormY_(0.0f),
+      smoothTiltX_(0.0f),
+      smoothTiltY_(0.0f),
+      modelClickPulse_(0.0f),
       activeTagFilter_(L""),
       selectedQuickTag_(L"#考研数学"),
       hoveredZoneId_(-1) {
@@ -408,15 +414,12 @@ void MainWindow::startAnimTimer() {
 }
 
 void MainWindow::stopAnimTimerIfSettled() {
+    // 在主舞台 (HomeStage) 窗口可见期间保持 3D 动态建模实时运转（键帽律动、光盘旋转、鼠标3D视差），
+    // 仅在切入控制中心 (SettingsHub) 且过渡结束或窗口最小化时停表节电！
+    bool windowMinimized = (hwnd_ && IsIconic(hwnd_));
     float targetPage = (currentPage_ == AppPage::SettingsHub) ? 1.0f : 0.0f;
-    bool cabinAnimating = (currentPage_ == AppPage::HomeStage) &&
-                          manager_.getActiveScene().isMusicRelaxScene() &&
-                          (cabinDoorCurrent_ > 0.05f || musicPlayer_.isPlaying());
-    bool moving = (std::fabs(carouselTargetPos_ - carouselCurrentPos_) > 0.001f) ||
-                  (std::fabs(cabinDoorTarget_ - cabinDoorCurrent_) > 0.002f) ||
-                  (std::fabs(targetPage - pageTransition_) > 0.002f) ||
-                  cabinAnimating ||
-                  (currentPage_ == AppPage::HomeStage && autoCarouselDemo_ && !manager_.getTimer().isRunning());
+    bool onLive3DStage = (currentPage_ == AppPage::HomeStage) && !windowMinimized;
+    bool moving = onLive3DStage || (std::fabs(targetPage - pageTransition_) > 0.002f);
     if (!moving && animTimerActive_ && hwnd_) {
         KillTimer(hwnd_, kTimerAnim60Fps);
         animTimerActive_ = false;
@@ -605,8 +608,9 @@ void MainWindow::initControls(HWND hwnd) {
     refreshListBox();
     syncChildControlsVisibility();
 
-    // 仅常驻 1Hz 秒脉冲定时器；60FPS 动画定时器仅在切换场景/推门/翻页时按需激活！
+    // 启动 1Hz 秒脉冲定时器 + 主舞台 3D 动态建模动画脉冲
     SetTimer(hwnd, kTimerOneSec, 1000, nullptr);
+    startAnimTimer();
 }
 
 void MainWindow::layoutControls(int clientW, int clientH) {
@@ -794,6 +798,7 @@ void MainWindow::glideToScene(int sceneIndex, int directionHint) {
         if (diff < -n * 0.5f) diff += static_cast<float>(n);
     }
     carouselTargetPos_ += diff;
+    modelClickPulse_ = 0.85f;
     startAnimTimer();
     InvalidateRect(hwnd_, nullptr, FALSE);
 }
@@ -849,10 +854,22 @@ void MainWindow::onAnimTick() {
     }
 
     float cDiff = carouselTargetPos_ - carouselCurrentPos_;
-    if (std::fabs(cDiff) > 0.001f) {
-        carouselCurrentPos_ += cDiff * 0.20f;
+    // 阻尼弹簧动力学：让 3D 模型场景切换拥有 Bocanada 转台般富有弹性的立体旋转落位感！
+    float springForce = cDiff * 0.14f;
+    carouselVelocity_ = (carouselVelocity_ + springForce) * 0.72f;
+    if (std::fabs(cDiff) > 0.0008f || std::fabs(carouselVelocity_) > 0.0008f) {
+        carouselCurrentPos_ += carouselVelocity_;
     } else {
         carouselCurrentPos_ = carouselTargetPos_;
+        carouselVelocity_   = 0.0f;
+    }
+
+    smoothTiltX_ += (mouseNormX_ - smoothTiltX_) * 0.14f;
+    smoothTiltY_ += (mouseNormY_ - smoothTiltY_) * 0.14f;
+    if (modelClickPulse_ > 0.005f) {
+        modelClickPulse_ *= 0.88f;
+    } else {
+        modelClickPulse_ = 0.0f;
     }
 
     float dDiff = cabinDoorTarget_ - cabinDoorCurrent_;
@@ -1027,22 +1044,29 @@ void MainWindow::drawFullImmersiveHome(Gdiplus::Graphics& g, int w, int h, float
         while (rel < -sceneCount * 0.5f) rel += static_cast<float>(sceneCount);
         if (std::fabs(rel) > 1.35f) continue;
 
+        float absRel = (std::min)(1.2f, std::fabs(rel));
         float itemX = cardRc.X + cardRc.Width * 0.5f + rel * spacing;
-        float itemScale = baseHeroScale * (1.0f - 0.22f * (std::min)(1.0f, std::fabs(rel)));
+        float itemY = heroCenterY + absRel * 16.0f;
+        float itemScale = baseHeroScale * (1.0f - 0.26f * (std::min)(1.0f, absRel));
         const StudyScene& sc = manager_.getSceneAt(static_cast<size_t>(i));
         float doorVal = sc.isMusicRelaxScene() ? cabinDoorCurrent_ : 0.0f;
-        sc.renderHeroTotem(g, itemX, heroCenterY, itemScale, animTimeSec_,
-                           doorVal, musicPlayer_.isPlaying());
+
+        Scene3DMotion m3d;
+        m3d.carouselRel  = rel;
+        m3d.mouseYaw     = smoothTiltX_ * (1.0f - (std::min)(1.0f, absRel));
+        m3d.mousePitch   = smoothTiltY_ * (1.0f - (std::min)(1.0f, absRel));
+        m3d.clickPulse   = (absRel < 0.35f) ? modelClickPulse_ : 0.0f;
+        m3d.timerRunning = (!sc.isMusicRelaxScene() && !sc.isSummaryOverviewScene() &&
+                            manager_.getSceneTimer(static_cast<size_t>(i)).isRunning());
+
+        sc.renderHeroTotem(g, itemX, itemY, itemScale, animTimeSec_,
+                           doorVal, musicPlayer_.isPlaying(), m3d);
     }
 
-    if (currentPage_ == AppPage::HomeStage && activeScene.isMusicRelaxScene()) {
-        Gdiplus::RectF cabinHit(cardRc.X + cardRc.Width * 0.5f - 175.0f,
-                                heroCenterY - 140.0f, 350.0f, 285.0f);
-        hitZones_.push_back({ZONE_STAGE_HERO_CENTER, cabinHit});
-    } else if (currentPage_ == AppPage::HomeStage && activeScene.isSummaryOverviewScene()) {
-        Gdiplus::RectF summaryHit(cardRc.X + cardRc.Width * 0.5f - 175.0f,
-                                  heroCenterY - 130.0f, 350.0f, 265.0f);
-        hitZones_.push_back({ZONE_HOME_OPEN_SUMMARY, summaryHit});
+    if (currentPage_ == AppPage::HomeStage) {
+        Gdiplus::RectF modelHit(cardRc.X + cardRc.Width * 0.5f - 175.0f,
+                                heroCenterY - 138.0f, 350.0f, 278.0f);
+        hitZones_.push_back({ZONE_STAGE_HERO_CENTER, modelHit});
     }
 
     // 左右毛玻璃圆形箭头（放大至 54x54，图标放大至 28x28 加粗）
@@ -1825,6 +1849,12 @@ void MainWindow::drawOwnerDrawListBoxRow(const DRAWITEMSTRUCT* dis) {
 }
 
 void MainWindow::onMouseMove(int x, int y) {
+    if (bufW_ > 100 && bufH_ > 100) {
+        float nx = (static_cast<float>(x) - bufW_ * 0.5f) / (bufW_ * 0.45f);
+        float ny = (static_cast<float>(y) - bufH_ * 0.45f) / (bufH_ * 0.40f);
+        mouseNormX_ = (std::max)(-1.0f, (std::min)(1.0f, nx));
+        mouseNormY_ = (std::max)(-1.0f, (std::min)(1.0f, ny));
+    }
     Gdiplus::PointF pt(static_cast<float>(x), static_cast<float>(y));
     int found = -1;
     for (const auto& z : hitZones_) {
@@ -1896,6 +1926,15 @@ void MainWindow::onLButtonDown(int x, int y) {
             glideToScene(manager_.getActiveSceneIndex() + 1, 1);
             return;
         case ZONE_STAGE_HERO_CENTER:
+            if (manager_.getActiveScene().isMusicRelaxScene()) {
+                modelClickPulse_ = 0.7f;
+                toggleCabinDoor();
+            } else {
+                modelClickPulse_ = 1.0f;
+                startAnimTimer();
+                InvalidateRect(hwnd_, nullptr, FALSE);
+            }
+            return;
         case ZONE_CABIN_DOOR_BTN:
             toggleCabinDoor();
             return;
@@ -2031,6 +2070,48 @@ void MainWindow::actionQuickAddTask() {
 }
 
 void MainWindow::actionCompleteCurrentPomodoro() {
+    const PomodoroTimer& timer = manager_.getTimer();
+    int totalSec   = timer.getTotalPhaseSeconds();
+    int remSec     = timer.getRemainingSeconds();
+    int elapsedSec = totalSec - remSec;
+
+    // 拦截 1：尚未开始专注（0 秒）直接点完成打卡
+    if (elapsedSec <= 0) {
+        std::wstring tip = L"当前「" + manager_.getActiveScene().getSceneName() +
+                           L"」番茄钟尚未开始计时（已专注 0 秒），不能直接完成打卡哦！\r\n\r\n"
+                           L"请先点击左下角「▶ 开始专注」投入学习后再进行打卡。";
+        MessageBoxW(hwnd_, tip.c_str(), L"专注打卡拦截 · 尚未开始计时", MB_OK | MB_ICONWARNING);
+        return;
+    }
+
+    // 拦截 2：专注不足 3 分钟（180 秒最低有效专注门槛）禁止直接跳过结算
+    if (elapsedSec < 180) {
+        int em = elapsedSec / 60;
+        int es = elapsedSec % 60;
+        std::wstring durStr = (em > 0)
+            ? (std::to_wstring(em) + L" 分 " + std::to_wstring(es) + L" 秒")
+            : (std::to_wstring(es) + L" 秒");
+        std::wstring tip = L"当前仅专注了 " + durStr +
+                           L"，未达到最低有效专注门槛（至少需满 3 分钟），系统已拦截本次提前打卡！\r\n\r\n"
+                           L"请继续保持专注，一步一个脚印完成学习任务。";
+        MessageBoxW(hwnd_, tip.c_str(), L"专注打卡拦截 · 时长未达标", MB_OK | MB_ICONWARNING);
+        return;
+    }
+
+    // 拦截 3：已满 3 分钟但倒计时仍未结束，弹窗二次确认并仅按实际已专注分钟折算
+    if (remSec > 0) {
+        int actualMins = elapsedSec / 60;
+        std::wstring ask = L"当前本轮专注还剩 " + timer.formatRemainingMMSS() +
+                           L" 未完成（目前实际已专注 " + std::to_wstring(actualMins) + L" 分钟）。\r\n\r\n"
+                           L"若现在提前结束打卡，系统将仅按【实际已专注的 " + std::to_wstring(actualMins) +
+                           L" 分钟】折算时长与能量分，并重置本轮计时。\r\n\r\n"
+                           L"确定要提前结束并结算吗？（点击“否”继续完成本轮专注）";
+        if (MessageBoxW(hwnd_, ask.c_str(), L"提前结束打卡确认",
+                        MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES) {
+            return;
+        }
+    }
+
     bool wasMusic = musicPlayer_.isPlaying();
     bool wasRain  = audio_.isRainNoisePlaying();
     if (wasMusic) musicPlayer_.pause();

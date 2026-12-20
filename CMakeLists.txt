@@ -9,6 +9,7 @@ include_directories(${CMAKE_SOURCE_DIR}/include)
 set(SOURCES
     src/StringUtils.cpp
     src/CollageArt.cpp
+    src/Studio3D.cpp
     src/StudyScenes.cpp
     src/StudyTasks.cpp
     src/PomodoroTimer.cpp

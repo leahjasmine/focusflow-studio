@@ -152,10 +152,16 @@ private:
     float animTimeSec_;
     float carouselCurrentPos_;
     float carouselTargetPos_;
+    float carouselVelocity_;
     bool autoCarouselDemo_;
     float autoSlideCooldown_;
     float cabinDoorCurrent_;
     float cabinDoorTarget_;
+    float mouseNormX_;
+    float mouseNormY_;
+    float smoothTiltX_;
+    float smoothTiltY_;
+    float modelClickPulse_;
 
     std::wstring activeTagFilter_;
     std::wstring selectedQuickTag_;
