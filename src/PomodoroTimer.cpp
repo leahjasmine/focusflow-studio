@@ -105,7 +105,14 @@ float PomodoroTimer::getProgressRatio() const {
 
 std::wstring PomodoroTimer::getPhaseLabel() const {
     if (phase_ == TimerPhase::FocusSession) {
-        return running_ ? L"沉浸专注中" : L"准备开始专注";
+        if (running_) {
+            int pct = static_cast<int>(getProgressRatio() * 100.0f + 0.5f);
+            return L"沉浸专注中 (" + std::to_wstring(pct) + L"%)";
+        }
+        if (remainingSeconds_ < totalPhaseSeconds_ && remainingSeconds_ > 0) {
+            return L"专注已暂停";
+        }
+        return L"准备开始专注";
     }
     return running_ ? L"课间休息放松中" : L"课间休息待命";
 }

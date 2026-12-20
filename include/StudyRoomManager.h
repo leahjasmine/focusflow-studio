@@ -59,6 +59,7 @@ public:
     const PomodoroTimer& getTimer() const;
     PomodoroTimer& getSceneTimer(size_t sceneIndex);
     const PomodoroTimer& getSceneTimer(size_t sceneIndex) const;
+    bool hasRunningStudyTimer(std::wstring* outSceneName = nullptr) const;
 
     void applyCustomFocusMinutes(int minutes);
     int getSceneFocusedMinutes(size_t sceneIndex) const;

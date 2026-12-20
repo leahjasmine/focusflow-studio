@@ -262,6 +262,19 @@ const PomodoroTimer& StudyRoomManager::getSceneTimer(size_t sceneIndex) const {
     return sceneTimers_[sceneIndex];
 }
 
+bool StudyRoomManager::hasRunningStudyTimer(std::wstring* outSceneName) const {
+    for (size_t i = 0; i < sceneTimers_.size() && i < scenes_.size(); ++i) {
+        if (scenes_[i] &&
+            !scenes_[i]->isMusicRelaxScene() &&
+            !scenes_[i]->isSummaryOverviewScene() &&
+            sceneTimers_[i].isRunning()) {
+            if (outSceneName) *outSceneName = scenes_[i]->getSceneName();
+            return true;
+        }
+    }
+    return false;
+}
+
 void StudyRoomManager::applyCustomFocusMinutes(int minutes) {
     getTimer().setFocusDurationMinutes(minutes);
     config_.defaultFocusMinutes = minutes;

@@ -2442,7 +2442,16 @@ LRESULT CALLBACK MainWindow::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
             self->onCommand(LOWORD(wParam), HIWORD(wParam));
             return 0;
 
-        case WM_CLOSE:
+        case WM_CLOSE: {
+            std::wstring runningRoom;
+            if (self->manager_.hasRunningStudyTimer(&runningRoom)) {
+                std::wstring tip = L"当前「" + runningRoom +
+                                   L"」仍有正在进行的番茄专注计时，关闭程序将结束本轮计时（已完成数据会自动保存）。\r\n\r\n确定退出系统吗？";
+                if (MessageBoxW(hwnd, tip.c_str(), L"专注进行中 · 退出确认",
+                                MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) != IDYES) {
+                    return 0;
+                }
+            }
             if (self->animTimerActive_) KillTimer(hwnd, kTimerAnim60Fps);
             KillTimer(hwnd, kTimerOneSec);
             self->audio_.setRainNoiseEnabled(false);
@@ -2453,6 +2462,7 @@ LRESULT CALLBACK MainWindow::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
             } catch (...) {}
             DestroyWindow(hwnd);
             return 0;
+        }
 
         case WM_DESTROY:
             PostQuitMessage(0);
