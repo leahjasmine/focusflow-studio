@@ -4,7 +4,6 @@
 #include "../include/InputDialog.h"
 #include "../include/StringUtils.h"
 #include <commdlg.h>
-#include <shellapi.h>
 #include <windowsx.h>
 #include <algorithm>
 #include <cmath>
@@ -33,7 +32,6 @@ enum CmdIds {
     IDM_SCENE_RAIN_AUDIO  = 4016,
     IDM_SCENE_PUSH_DOOR   = 4017,
     IDM_SCENE_5_SUMMARY   = 4018,
-    IDM_SCENE_THREEJS_3D  = 4019,
 
     IDM_TIMER_25          = 4020,
     IDM_TIMER_50          = 4021,
@@ -453,8 +451,6 @@ HMENU MainWindow::buildMenuBar() {
     AppendMenuW(hScene, MF_STRING, IDM_SCENE_PUSH_DOOR,  L"推开/掩上 五月天小木屋木门(&D)");
     AppendMenuW(hScene, MF_STRING, IDM_SCENE_AUTO_GLIDE, L"开启/锁定 舞台自动巡航轮播(&G)");
     AppendMenuW(hScene, MF_STRING, IDM_SCENE_RAIN_AUDIO, L"开启/关闭 窗外细雨白噪音(&R)");
-    AppendMenuW(hScene, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(hScene, MF_STRING, IDM_SCENE_THREEJS_3D, L"打开 Three.js PBR 真实金属 3D 展厅(&3)...");
     AppendMenuW(bar, MF_POPUP, reinterpret_cast<UINT_PTR>(hScene), L"场景与音乐屋(&S)");
 
     HMENU hTimer = CreatePopupMenu();
@@ -2490,22 +2486,6 @@ void MainWindow::onCommand(int cmdId, int notifyCode) {
             }
             InvalidateRect(hwnd_, nullptr, FALSE);
             break;
-        case IDM_SCENE_THREEJS_3D: {
-            wchar_t exePath[MAX_PATH] = {0};
-            GetModuleFileNameW(nullptr, exePath, MAX_PATH);
-            std::wstring dir(exePath);
-            size_t pos = dir.find_last_of(L"\\/");
-            std::wstring htmlPath = (pos == std::wstring::npos ? L"" : dir.substr(0, pos + 1)) + L"web\\three_studio.html";
-            if (GetFileAttributesW(htmlPath.c_str()) == INVALID_FILE_ATTRIBUTES) {
-                MessageBoxW(hwnd_,
-                            (L"未找到 Three.js 展厅文件：\r\n" + htmlPath).c_str(),
-                            L"Three.js PBR 3D 展厅",
-                            MB_OK | MB_ICONWARNING);
-            } else {
-                ShellExecuteW(hwnd_, L"open", htmlPath.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-            }
-            break;
-        }
 
         case IDM_TIMER_25: manager_.applyCustomFocusMinutes(25); InvalidateRect(hwnd_, nullptr, FALSE); break;
         case IDM_TIMER_50: manager_.applyCustomFocusMinutes(50); InvalidateRect(hwnd_, nullptr, FALSE); break;

@@ -124,29 +124,25 @@ Gdiplus::Color Camera3D::shadeColor(const Gdiplus::Color& baseCol,
                                     const Vec3& camNormal,
                                     float specularStrength) const {
     Vec3 N = camNormal.normalized();
-    // 图4 级工作室三灯摄影棚布光：主暖白柔光箱 + 右后电光轮廓光 + 底部反光板补光
-    const Vec3 keyLight    = Vec3(-0.42f, 0.70f, 0.58f).normalized();
-    const Vec3 rimLight    = Vec3(0.72f, 0.28f, 0.42f).normalized();
-    const Vec3 bounceLight = Vec3(0.08f, -0.68f, 0.36f).normalized();
-    const Vec3 viewDir     = Vec3(0.0f, 0.0f, 1.0f);
+    // 工作室双灯布光：左上方主柔光箱 + 右侧冷暖轮廓补光（塑造 Bocanada 潮玩立体倒角质感）
+    const Vec3 keyLight  = Vec3(-0.38f, 0.72f, 0.58f).normalized();
+    const Vec3 fillLight = Vec3(0.62f, 0.18f, 0.44f).normalized();
+    const Vec3 viewDir   = Vec3(0.0f, 0.0f, 1.0f);
 
-    float diffKey    = (std::max)(0.0f, Vec3::dot(N, keyLight));
-    float diffRim    = (std::max)(0.0f, Vec3::dot(N, rimLight));
-    float diffBounce = (std::max)(0.0f, Vec3::dot(N, bounceLight));
+    float diffKey  = (std::max)(0.0f, Vec3::dot(N, keyLight));
+    float diffFill = (std::max)(0.0f, Vec3::dot(N, fillLight));
 
-    bool glossy = (specularStrength >= 0.32f);
     float ambient = 0.50f;
-    float lightFactor = ambient + 0.44f * diffKey + 0.18f * diffRim + 0.10f * diffBounce;
+    float lightFactor = ambient + 0.46f * diffKey + 0.16f * diffFill;
 
-    // 柔和清晰的 Blinn-Phong 柔光高光（干净潮玩塑料/烤漆质感，告别生硬假铬色带）
-    Vec3 halfKey = (keyLight + viewDir).normalized();
-    float specAngle = (std::max)(0.0f, Vec3::dot(N, halfKey));
-    float specPow = glossy ? 22.0f : 14.0f;
-    float specAmt = std::pow(specAngle, specPow) * (std::min)(0.34f, specularStrength * 0.72f);
+    // Blinn-Phong 高光
+    Vec3 halfVec = (keyLight + viewDir).normalized();
+    float specAngle = (std::max)(0.0f, Vec3::dot(N, halfVec));
+    float spec = std::pow(specAngle, 18.0f) * specularStrength * 255.0f;
 
-    float r = baseCol.GetR() * lightFactor + 255.0f * specAmt;
-    float g = baseCol.GetG() * lightFactor + 255.0f * specAmt;
-    float b = baseCol.GetB() * lightFactor + 255.0f * specAmt;
+    float r = baseCol.GetR() * lightFactor + spec;
+    float g = baseCol.GetG() * lightFactor + spec;
+    float b = baseCol.GetB() * lightFactor + spec;
 
     return Gdiplus::Color(baseCol.GetA(), clampByte(r), clampByte(g), clampByte(b));
 }
@@ -197,31 +193,16 @@ void Studio3DCanvas::addQuad(const Vec3& p0,
                                      cmd.fillCol.GetR(), cmd.fillCol.GetG(), cmd.fillCol.GetB());
     }
 
-    // 清爽柔和的潮玩哑光/缎面微渐变（彻底移除生硬 4 段假金属铬条纹）
-    cmd.isMetallic = false;
-    cmd.hasSheen   = !translucent && (specular >= 0.22f);
-    if (cmd.hasSheen) {
-        cmd.sheenLight = CollageArt::lerp(cmd.fillCol, Gdiplus::Color(cmd.fillCol.GetA(), 255, 255, 255), 0.14f);
-        cmd.sheenMid   = cmd.fillCol;
-        cmd.sheenDark  = CollageArt::darker(cmd.fillCol, 0.90f);
-    }
-
     cmd.strokeW = strokeW;
-    cmd.hasRimEdge = false;
     if (strokeW > 0.05f) {
         if (translucent) {
             cmd.strokeCol = Gdiplus::Color((std::min)(255, static_cast<int>(color.GetA()) + 55), 255, 255, 255);
         } else {
-            // 柔和材质同色深边，保持立体辨识度又不显生硬
-            cmd.strokeCol = Gdiplus::Color(135,
-                                           static_cast<BYTE>(cmd.fillCol.GetR() * 0.42f),
-                                           static_cast<BYTE>(cmd.fillCol.GetG() * 0.42f),
-                                           static_cast<BYTE>(cmd.fillCol.GetB() * 0.42f));
-            cmd.strokeW   = (std::min)(1.05f, strokeW * 0.85f);
+            cmd.strokeCol = Gdiplus::Color(150, 22, 24, 34);
         }
     } else {
         cmd.strokeCol = cmd.fillCol;
-        cmd.strokeW   = 0.55f; // 极细同色抗锯齿缝合边，彻底消除多边形接缝白线
+        cmd.strokeW   = 0.6f; // 极细同色抗锯齿缝合边，彻底消除多边形接缝白线
     }
 
     cmds_.push_back(std::move(cmd));
@@ -349,18 +330,9 @@ void Studio3DCanvas::addCylinder(const Vec3& center,
         for (int i = 0; i < segments; ++i) {
             cmd.poly[static_cast<size_t>(i)] = cam_.project(ring[static_cast<size_t>(i)]);
         }
-        cmd.fillCol    = cam_.shadeColor(color, n, specular * 1.1f);
-        cmd.isMetallic = false;
-        cmd.hasSheen   = (specular >= 0.22f);
-        cmd.sheenLight = CollageArt::lerp(cmd.fillCol, Gdiplus::Color(cmd.fillCol.GetA(), 255, 255, 255), 0.14f);
-        cmd.sheenMid   = cmd.fillCol;
-        cmd.sheenDark  = CollageArt::darker(cmd.fillCol, 0.90f);
-        cmd.strokeCol  = Gdiplus::Color(135,
-                                        static_cast<BYTE>(cmd.fillCol.GetR() * 0.42f),
-                                        static_cast<BYTE>(cmd.fillCol.GetG() * 0.42f),
-                                        static_cast<BYTE>(cmd.fillCol.GetB() * 0.42f));
-        cmd.strokeW    = 0.95f;
-        cmd.hasRimEdge = false;
+        cmd.fillCol   = cam_.shadeColor(color, n, specular * 1.3f);
+        cmd.strokeCol = Gdiplus::Color(150, 22, 24, 34);
+        cmd.strokeW   = 1.2f;
         cmds_.push_back(std::move(cmd));
     };
 
@@ -445,46 +417,12 @@ void Studio3DCanvas::flush(Gdiplus::Graphics& g) {
             cmd.callback(g);
             g.Restore(st);
         } else if (cmd.poly.size() >= 3) {
-            if (cmd.hasSheen) {
-                float minX = cmd.poly[0].X, maxX = cmd.poly[0].X;
-                float minY = cmd.poly[0].Y, maxY = cmd.poly[0].Y;
-                for (size_t i = 1; i < cmd.poly.size(); ++i) {
-                    minX = (std::min)(minX, cmd.poly[i].X);
-                    maxX = (std::max)(maxX, cmd.poly[i].X);
-                    minY = (std::min)(minY, cmd.poly[i].Y);
-                    maxY = (std::max)(maxY, cmd.poly[i].Y);
-                }
-                if (maxX - minX < 2.0f) maxX = minX + 2.0f;
-                if (maxY - minY < 2.0f) maxY = minY + 2.0f;
-                Gdiplus::LinearGradientBrush lg(
-                    Gdiplus::PointF(minX, minY),
-                    Gdiplus::PointF(maxX, maxY),
-                    cmd.sheenLight, cmd.sheenDark);
-                if (cmd.isMetallic) {
-                    Gdiplus::Color cols[4] = {cmd.sheenLight, cmd.fillCol, cmd.sheenMid, cmd.sheenDark};
-                    Gdiplus::REAL pos[4]   = {0.0f, 0.36f, 0.56f, 1.0f};
-                    lg.SetInterpolationColors(cols, pos, 4);
-                } else {
-                    Gdiplus::Color cols[3] = {cmd.sheenLight, cmd.fillCol, cmd.sheenDark};
-                    Gdiplus::REAL pos[3]   = {0.0f, 0.48f, 1.0f};
-                    lg.SetInterpolationColors(cols, pos, 3);
-                }
-                g.FillPolygon(&lg, cmd.poly.data(), static_cast<INT>(cmd.poly.size()));
-            } else {
-                Gdiplus::SolidBrush br(cmd.fillCol);
-                g.FillPolygon(&br, cmd.poly.data(), static_cast<INT>(cmd.poly.size()));
-            }
-
+            Gdiplus::SolidBrush br(cmd.fillCol);
+            g.FillPolygon(&br, cmd.poly.data(), static_cast<INT>(cmd.poly.size()));
             if (cmd.strokeW > 0.05f) {
                 Gdiplus::Pen pen(cmd.strokeCol, cmd.strokeW);
                 pen.SetLineJoin(Gdiplus::LineJoinRound);
                 g.DrawPolygon(&pen, cmd.poly.data(), static_cast<INT>(cmd.poly.size()));
-            }
-            if (cmd.hasRimEdge && cmd.poly.size() >= 4) {
-                Gdiplus::Pen rimPen(Gdiplus::Color(cmd.isMetallic ? 165 : 105, 255, 255, 255), 0.9f);
-                rimPen.SetStartCap(Gdiplus::LineCapRound);
-                rimPen.SetEndCap(Gdiplus::LineCapRound);
-                g.DrawLine(&rimPen, cmd.poly[0], cmd.poly[1]);
             }
         }
     }
