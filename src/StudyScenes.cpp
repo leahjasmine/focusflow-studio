@@ -165,10 +165,10 @@ Camera3D buildStage3DCamera(float centerX,
 
 ScenePalette ExamDeskScene::getPalette() const {
     return {
-        Gdiplus::Color(255, 86, 234, 120),  // 图1 左下荧光苹果绿高饱和多巴胺底色！
+        Gdiplus::Color(255, 255, 238, 206), // 美式复古餐厅奶油瓷砖底（彻底告别刺眼绿，呼应图1/2/5！）
         Dopamine::Paper(),
+        Dopamine::Tomato(),
         Dopamine::Cobalt(),
-        Dopamine::Pink(),
         Dopamine::Sunny(),
         Dopamine::Cobalt()
     };
@@ -179,18 +179,32 @@ void ExamDeskScene::renderCollageLogo(Gdiplus::Graphics& g,
                                       bool isActive,
                                       bool isHovered,
                                       float /*timeSec*/) const {
-    drawIosDopamineBadge(g, rc, Gdiplus::Color(255, 42, 206, 98), L"EXAM", L"深夜考研室", isActive, isHovered);
+    drawIosDopamineBadge(g, rc, Dopamine::Tomato(), L"EXAM", L"深夜考研室", isActive, isHovered);
 }
 
 void ExamDeskScene::renderAmbientMotion(Gdiplus::Graphics& g,
                                         const Gdiplus::RectF& stageRc,
                                         float /*timeSec*/) const {
-    CollageArt::gridPaper(g, stageRc, 34.0f, Gdiplus::Color(36, 20, 60, 180));
+    // 美式 Diner 瓷砖细格 + 顶部红白棋盘格腰线 + 樱桃红/钴蓝/亮黄多巴胺碰撞
+    CollageArt::gridPaper(g, stageRc, 34.0f, Gdiplus::Color(32, 224, 52, 56));
+
+    // 底部与顶部两条细腻的美式 Diner 红白棋盘格装饰带（呼应图2 & 图5）
+    CollageArt::checker(g, Gdiplus::RectF(stageRc.X, stageRc.Y + 66.0f, stageRc.Width, 14.0f),
+                        14.0f, Gdiplus::Color(215, 236, 44, 52), Gdiplus::Color(235, 255, 252, 244));
+    CollageArt::checker(g, Gdiplus::RectF(stageRc.X, stageRc.GetBottom() - 28.0f, stageRc.Width, 16.0f),
+                        16.0f, Gdiplus::Color(195, 236, 44, 52), Gdiplus::Color(225, 255, 252, 244));
+
+    // 左侧复古亮黄圆点 & 右下钴蓝装饰块增加美式多巴胺层次感
+    Gdiplus::SolidBrush cobDot(Gdiplus::Color(46, 25, 62, 238));
+    g.FillEllipse(&cobDot, stageRc.X - 42.0f, stageRc.Y + 128.0f, 180.0f, 180.0f);
+    Gdiplus::SolidBrush sunDot(Gdiplus::Color(58, 255, 222, 16));
+    g.FillEllipse(&sunDot, stageRc.GetRight() - 150.0f, stageRc.Y + 116.0f, 200.0f, 200.0f);
+
     drawDopamineEditorialPoster(g, stageRc,
-                                Dopamine::Cobalt(),
-                                Dopamine::Pink(), Gdiplus::Color(255, 255, 255, 255),
-                                L"DEEP WORK:", L"50M", L"'26",
-                                L"3D MACROPAD", L"PBT KEYCAPS");
+                                Dopamine::Tomato(),
+                                Dopamine::Cobalt(), Gdiplus::Color(255, 255, 255, 255),
+                                L"DINER DESK:", L"50M", L"'26",
+                                L"ANODIZED METAL", L"CHROME KEYCAPS");
 }
 
 void ExamDeskScene::renderHeroTotem(Gdiplus::Graphics& g,
@@ -208,10 +222,10 @@ void ExamDeskScene::renderHeroTotem(Gdiplus::Graphics& g,
     Camera3D cam = buildStage3DCamera(centerX, centerY + 8.0f * scale, scale * 1.06f,
                                       timeSec, -27.0f, 32.0f, -5.0f, motion);
 
-    // 多巴胺撞色铝坨坨机械键盘（奶白 + 克莱因蓝双拼底座 + 芭比粉/亮黄/电光蓝键帽！）
-    Gdiplus::Color creamCase(255, 248, 246, 240);
-    Gdiplus::Color cobaltCase(255, 36, 74, 238);
-    Gdiplus::Color plateDark(255, 26, 28, 38);
+    // 图4 级金属阳极氧化撞色铝坨坨机械键盘（银铬金属 + 宝蓝阳极氧化底座 + 亮红/橙/紫/明黄烤漆键帽）
+    Gdiplus::Color creamCase(255, 224, 230, 240);
+    Gdiplus::Color cobaltCase(255, 24, 68, 242);
+    Gdiplus::Color plateDark(255, 28, 30, 42);
     Gdiplus::Color ledCol = motion.timerRunning ? Dopamine::Pink() : Dopamine::Sunny();
 
     struct KeySpec {
@@ -223,23 +237,23 @@ void ExamDeskScene::renderHeroTotem(Gdiplus::Graphics& g,
         float phaseOffset;
     };
     const KeySpec keys[] = {
-        {-69.0f, -42.0f, 42.0f, 40.0f, Dopamine::Pink(),                    Gdiplus::Color(255, 255, 255, 255), L"ESC",   10.5f, 0.0f},
-        {-22.0f, -42.0f, 42.0f, 40.0f, Gdiplus::Color(255, 38, 40, 50),     Gdiplus::Color(255, 255, 255, 255), L"数一", 11.0f, 0.9f},
-        { 25.0f, -42.0f, 42.0f, 40.0f, Gdiplus::Color(255, 38, 40, 50),     Gdiplus::Color(255, 255, 255, 255), L"408",  11.5f, 1.8f},
-        {-58.0f,   4.0f, 64.0f, 40.0f, Gdiplus::Color(255, 114, 134, 255),  Dopamine::Ink(),                    L"SHIFT", 11.0f, 2.6f},
-        { -2.0f,   4.0f, 40.0f, 40.0f, Gdiplus::Color(255, 38, 40, 50),     Gdiplus::Color(255, 255, 255, 255), L"英语", 11.0f, 3.5f},
-        { 41.0f,   4.0f, 38.0f, 40.0f, Gdiplus::Color(255, 38, 40, 50),     Gdiplus::Color(255, 255, 255, 255), L"政治", 11.0f, 4.4f},
+        {-69.0f, -42.0f, 42.0f, 40.0f, Dopamine::Tomato(),                  Gdiplus::Color(255, 255, 255, 255), L"ESC",   10.5f, 0.0f},
+        {-22.0f, -42.0f, 42.0f, 40.0f, Dopamine::Orange(),                  Gdiplus::Color(255, 255, 255, 255), L"数一", 11.0f, 0.9f},
+        { 25.0f, -42.0f, 42.0f, 40.0f, Gdiplus::Color(255, 38, 198, 132),   Gdiplus::Color(255, 255, 255, 255), L"408",  11.5f, 1.8f},
+        {-58.0f,   4.0f, 64.0f, 40.0f, Dopamine::Purple(),                  Gdiplus::Color(255, 255, 255, 255), L"SHIFT", 11.0f, 2.6f},
+        { -2.0f,   4.0f, 40.0f, 40.0f, Dopamine::Pink(),                    Gdiplus::Color(255, 255, 255, 255), L"英语", 11.0f, 3.5f},
+        { 41.0f,   4.0f, 38.0f, 40.0f, Gdiplus::Color(255, 242, 186, 36),   Dopamine::Ink(),                    L"政治", 11.0f, 4.4f},
         { 81.0f, -19.0f, 38.0f, 86.0f, Dopamine::IosBlue(),                 Gdiplus::Color(255, 255, 255, 255), L"ENTER",  9.2f, 5.2f},
-        {-24.0f,  48.0f, 132.0f, 38.0f, Gdiplus::Color(255, 252, 250, 246), Dopamine::Cobalt(),                 L"STUDIO · 50M", 12.5f, 1.4f},
+        {-24.0f,  48.0f, 132.0f, 38.0f, Gdiplus::Color(255, 236, 240, 248), Dopamine::Cobalt(),                 L"STUDIO · 50M", 12.5f, 1.4f},
         { 73.0f,  48.0f,  52.0f, 38.0f, Dopamine::Sunny(),                  Dopamine::Ink(),                    L"D-DAY", 11.0f, 2.9f}
     };
 
     float speed = motion.timerRunning ? 6.2f : 2.8f;
     Studio3DCanvas cleanCanvas(cam);
-    cleanCanvas.addTaperedBlock(Vec3(-42.0f, -18.0f, 0.0f), 124.0f, 152.0f, 120.0f, 146.0f, 26.0f, creamCase, 0.28f, 1.3f, Vec3(0,0,0), Vec3(0,0,0), -36.0f);
-    cleanCanvas.addTaperedBlock(Vec3( 62.0f, -18.0f, 0.0f),  84.0f, 152.0f,  80.0f, 146.0f, 26.0f, cobaltCase, 0.32f, 1.3f, Vec3(0,0,0), Vec3(0,0,0), -36.0f);
-    cleanCanvas.addBox(Vec3(0.0f, -3.5f, 0.0f), Vec3(188.0f, 4.0f, 132.0f), plateDark, 0.12f, 1.0f, Vec3(0,0,0), Vec3(0,0,0), -30.0f);
-    cleanCanvas.addBox(Vec3(-32.0f, -27.0f, 76.5f), Vec3(114.0f, 4.5f, 3.5f), ledCol, 0.60f, 0.8f, Vec3(0,0,0), Vec3(0,0,0), 4.0f);
+    cleanCanvas.addTaperedBlock(Vec3(-42.0f, -18.0f, 0.0f), 124.0f, 152.0f, 120.0f, 146.0f, 26.0f, creamCase, 0.56f, 1.1f, Vec3(0,0,0), Vec3(0,0,0), -36.0f);
+    cleanCanvas.addTaperedBlock(Vec3( 62.0f, -18.0f, 0.0f),  84.0f, 152.0f,  80.0f, 146.0f, 26.0f, cobaltCase, 0.58f, 1.1f, Vec3(0,0,0), Vec3(0,0,0), -36.0f);
+    cleanCanvas.addBox(Vec3(0.0f, -3.5f, 0.0f), Vec3(188.0f, 4.0f, 132.0f), plateDark, 0.48f, 0.9f, Vec3(0,0,0), Vec3(0,0,0), -30.0f);
+    cleanCanvas.addBox(Vec3(-32.0f, -27.0f, 76.5f), Vec3(114.0f, 4.5f, 3.5f), ledCol, 0.72f, 0.6f, Vec3(0,0,0), Vec3(0,0,0), 4.0f);
 
     for (int i = 0; i < 9; ++i) {
         const auto& k = keys[i];
@@ -252,7 +266,7 @@ void ExamDeskScene::renderHeroTotem(Gdiplus::Graphics& g,
         float wt   = k.wb - 6.0f;
         float dt   = k.db - 6.0f;
 
-        cleanCanvas.addTaperedBlock(Vec3(k.cx, cy, k.cz), k.wb, k.db, wt, dt, capH, k.capCol, 0.42f, 1.3f);
+        cleanCanvas.addTaperedBlock(Vec3(k.cx, cy, k.cz), k.wb, k.db, wt, dt, capH, k.capCol, (i == 7 ? 0.62f : 0.48f), 1.0f);
 
         float topY = cy + capH * 0.5f + 0.35f;
         std::wstring capText = (i == 8)
@@ -347,20 +361,19 @@ void RainyLibraryScene::renderHeroTotem(Gdiplus::Graphics& g,
                                       timeSec, 19.0f, 14.0f, -6.0f, motion);
     Studio3DCanvas canvas(cam);
 
-    // 1. 后层斜叠的第二张【荧光柠檬黄 3D 软盘】（对应图1 右下角黄色软盘，营造丰富 3D 前后景深！）
+    // 1. 后层斜叠的第二张【阳极氧化金属金 3D 软盘】
     Vec3 backEuler(4.0f, -14.0f, -16.0f);
     canvas.addBox(Vec3(-44.0f, 10.0f, -24.0f), Vec3(168.0f, 174.0f, 14.0f),
-                  Dopamine::Sunny(), 0.35f, 1.5f, backEuler, Vec3(-44.0f, 10.0f, -24.0f), -26.0f);
+                  Gdiplus::Color(255, 255, 212, 32), 0.62f, 1.0f, backEuler, Vec3(-44.0f, 10.0f, -24.0f), -26.0f);
 
-    // 2. 前层主角【图1 荧光芭比粉 3D 3.5寸软盘】（厚立体盘身 + 动态左右滑动的金属滑盖！）
-    Gdiplus::Color hotFloppyPink(255, 255, 38, 112);
+    // 2. 前层主角【图4 级高光阳极氧化芭比粉 3D 软盘】+ 镀铬拉丝金属滑盖
+    Gdiplus::Color hotFloppyPink(255, 255, 36, 118);
     canvas.addBox(Vec3(12.0f, -2.0f, 10.0f), Vec3(178.0f, 186.0f, 16.0f),
-                  hotFloppyPink, 0.42f, 1.8f);
+                  hotFloppyPink, 0.56f, 1.1f);
 
-    // 金属滑盖随番茄钟运行产生清脆读写微滑动画
     float slideX = std::sin(timeSec * (motion.timerRunning ? 4.8f : 1.8f)) * 5.0f;
     canvas.addBox(Vec3(12.0f + slideX, 58.0f, 12.0f), Vec3(106.0f, 66.0f, 19.0f),
-                  Gdiplus::Color(255, 238, 240, 246), 0.65f, 1.6f, Vec3(0,0,0), Vec3(0,0,0), 6.0f);
+                  Gdiplus::Color(255, 224, 232, 246), 0.85f, 1.0f, Vec3(0,0,0), Vec3(0,0,0), 6.0f);
 
     // 3. 软盘正面图1 灵魂细节：金属滑盖上的坏笑表情 (>_< 5.12 MB) + 蓝白横线贴纸 + 手写涂鸦大字！
     int libMins = liveStats_.sceneMinutes[1];
@@ -1005,16 +1018,16 @@ void FocusArchiveScene::renderHeroTotem(Gdiplus::Graphics& g,
                                       timeSec, 15.0f, 11.0f, 0.0f, motion);
     Studio3DCanvas canvas(cam);
 
-    Gdiplus::Color crtShell(255, 242, 240, 234);
-    Gdiplus::Color crtBack(255, 218, 216, 208);
+    Gdiplus::Color crtShell(255, 224, 230, 240);
+    Gdiplus::Color crtBack(255, 168, 178, 198);
 
-    // 1. 图3 标志性梯形倾斜显示器底座 + 旋转颈柱
-    canvas.addTaperedBlock(Vec3(0.0f, -92.0f, 8.0f), 168.0f, 128.0f, 138.0f, 102.0f, 16.0f, crtBack, 0.30f, 1.3f, Vec3(0,0,0), Vec3(0,0,0), -20.0f);
-    canvas.addCylinder(Vec3(0.0f, -76.0f, 4.0f), 44.0f, 48.0f, 20.0f, 1, 18, crtBack, 0.25f, 0.0f, Vec3(0,0,0), -18.0f);
+    // 1. 镀铬铝质感梯形倾斜底座 + 旋转颈柱
+    canvas.addTaperedBlock(Vec3(0.0f, -92.0f, 8.0f), 168.0f, 128.0f, 138.0f, 102.0f, 16.0f, crtBack, 0.62f, 1.0f, Vec3(0,0,0), Vec3(0,0,0), -20.0f);
+    canvas.addCylinder(Vec3(0.0f, -76.0f, 4.0f), 44.0f, 48.0f, 20.0f, 1, 18, crtBack, 0.58f, 0.0f, Vec3(0,0,0), -18.0f);
 
-    // 2. 3D 大头 CRT 后机壳与前宽边框面板
-    canvas.addTaperedBlock(Vec3(0.0f, 10.0f, -40.0f), 156.0f, 76.0f, 188.0f, 86.0f, 146.0f, crtBack, 0.24f, 1.3f, Vec3(0,0,0), Vec3(0,0,0), -10.0f);
-    canvas.addBox(Vec3(0.0f, 10.0f, 26.0f), Vec3(212.0f, 174.0f, 56.0f), crtShell, 0.36f, 1.4f);
+    // 2. 图4 级阳极氧化拉丝金属 CRT 后机壳与前宽边框面板
+    canvas.addTaperedBlock(Vec3(0.0f, 10.0f, -40.0f), 156.0f, 76.0f, 188.0f, 86.0f, 146.0f, crtBack, 0.54f, 1.0f, Vec3(0,0,0), Vec3(0,0,0), -10.0f);
+    canvas.addBox(Vec3(0.0f, 10.0f, 26.0f), Vec3(212.0f, 174.0f, 56.0f), crtShell, 0.68f, 1.0f);
 
     // 3. CRT 正面边框贴纸 + Y2K 蓝天草地叠层弹窗系统（100% 还原图3 THE INTERNET EXPLORER TOUR！）
     SceneLiveStats st = liveStats_;

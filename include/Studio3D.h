@@ -153,8 +153,14 @@ private:
         bool isCallback = false;
         std::vector<Gdiplus::PointF> poly;
         Gdiplus::Color fillCol;
+        Gdiplus::Color sheenLight;
+        Gdiplus::Color sheenMid;
+        Gdiplus::Color sheenDark;
         Gdiplus::Color strokeCol;
         float strokeW = 1.0f;
+        bool hasSheen = false;
+        bool isMetallic = false;
+        bool hasRimEdge = false;
         Gdiplus::REAL matElems[6] = {1, 0, 0, 1, 0, 0};
         std::function<void(Gdiplus::Graphics&)> callback;
     };
