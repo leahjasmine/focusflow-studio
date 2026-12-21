@@ -5,6 +5,7 @@
 #include <gdiplus.h>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace FocusFlow {
 
@@ -17,16 +18,19 @@ inline Gdiplus::Color Paper(BYTE a = 255)     { return Gdiplus::Color(a, 255, 25
 inline Gdiplus::Color AppleBg(BYTE a = 255)   { return Gdiplus::Color(a, 245, 245, 247); }
 inline Gdiplus::Color AppleGray(BYTE a = 255) { return Gdiplus::Color(a, 134, 134, 139); }
 inline Gdiplus::Color Hairline(BYTE a = 255)  { return Gdiplus::Color(a, 229, 229, 234); }
-inline Gdiplus::Color Cobalt(BYTE a = 255)    { return Gdiplus::Color(a, 37, 79, 232); }
-inline Gdiplus::Color Sunny(BYTE a = 255)     { return Gdiplus::Color(a, 255, 208, 41); }
-inline Gdiplus::Color Tomato(BYTE a = 255)    { return Gdiplus::Color(a, 255, 74, 61); }
-inline Gdiplus::Color Kelly(BYTE a = 255)     { return Gdiplus::Color(a, 22, 163, 92); }
-inline Gdiplus::Color Locker(BYTE a = 255)    { return Gdiplus::Color(a, 31, 110, 74); }
-inline Gdiplus::Color Pink(BYTE a = 255)      { return Gdiplus::Color(a, 255, 105, 180); }
-inline Gdiplus::Color Sky(BYTE a = 255)       { return Gdiplus::Color(a, 72, 190, 255); }
-inline Gdiplus::Color Orange(BYTE a = 255)    { return Gdiplus::Color(a, 255, 136, 27); }
-inline Gdiplus::Color Purple(BYTE a = 255)    { return Gdiplus::Color(a, 132, 90, 245); }
-inline Gdiplus::Color Lime(BYTE a = 255)      { return Gdiplus::Color(a, 186, 240, 60); }
+inline Gdiplus::Color Cobalt(BYTE a = 255)    { return Gdiplus::Color(a, 25, 62, 238); }
+inline Gdiplus::Color Sunny(BYTE a = 255)     { return Gdiplus::Color(a, 255, 230, 16); }
+inline Gdiplus::Color Tomato(BYTE a = 255)    { return Gdiplus::Color(a, 255, 46, 76); }
+inline Gdiplus::Color Kelly(BYTE a = 255)     { return Gdiplus::Color(a, 26, 198, 94); }
+inline Gdiplus::Color Locker(BYTE a = 255)    { return Gdiplus::Color(a, 48, 226, 108); }
+inline Gdiplus::Color Pink(BYTE a = 255)      { return Gdiplus::Color(a, 255, 42, 126); }
+inline Gdiplus::Color Sky(BYTE a = 255)       { return Gdiplus::Color(a, 34, 156, 255); }
+inline Gdiplus::Color IosBlue(BYTE a = 255)   { return Gdiplus::Color(a, 29, 155, 240); }
+inline Gdiplus::Color IosSkyBody(BYTE a = 255){ return Gdiplus::Color(a, 196, 230, 255); }
+inline Gdiplus::Color IosGreen(BYTE a = 255)  { return Gdiplus::Color(a, 52, 199, 89); }
+inline Gdiplus::Color Orange(BYTE a = 255)    { return Gdiplus::Color(a, 255, 122, 24); }
+inline Gdiplus::Color Purple(BYTE a = 255)    { return Gdiplus::Color(a, 124, 72, 252); }
+inline Gdiplus::Color Lime(BYTE a = 255)      { return Gdiplus::Color(a, 146, 248, 56); }
 inline Gdiplus::Color Cork(BYTE a = 255)      { return Gdiplus::Color(a, 198, 150, 96); }
 } // namespace Dopamine
 
@@ -49,10 +53,28 @@ public:
     static void fillRound(Gdiplus::Graphics& g, const Gdiplus::Brush& br, const Gdiplus::RectF& rc, float radius);
     static void strokeRound(Gdiplus::Graphics& g, const Gdiplus::Pen& pen, const Gdiplus::RectF& rc, float radius);
 
-    // ---------- 苹果风质感 ----------
+    // ---------- 苹果 iOS Core 质感原语（对应参考图2 ios core） ----------
     static void softShadow(Gdiplus::Graphics& g, const Gdiplus::RectF& rc, float radius, float spread, BYTE alpha);
     static void frostedCard(Gdiplus::Graphics& g, const Gdiplus::RectF& rc, float radius, BYTE whiteAlpha = 214);
     static void iosSwitch(Gdiplus::Graphics& g, const Gdiplus::RectF& rc, float knob01, const Gdiplus::Color& onColor);
+    static void iosCard(Gdiplus::Graphics& g, const Gdiplus::RectF& rc, float radius,
+                        const Gdiplus::Color& fillCol = Gdiplus::Color(255, 255, 255, 255),
+                        float shadowSpread = 10.0f, BYTE shadowAlpha = 36);
+    static void iosTwoToneWidget(Gdiplus::Graphics& g, const Gdiplus::RectF& rc, float radius, float headerH,
+                                 const Gdiplus::Color& headerCol, const Gdiplus::Color& bodyCol);
+    static void iosFolderWidget(Gdiplus::Graphics& g, const Gdiplus::RectF& rc,
+                                const Gdiplus::Color& tabCol, const Gdiplus::Color& bodyCol);
+    static void iosSegmentedBar(Gdiplus::Graphics& g, const Gdiplus::RectF& rc,
+                                const std::vector<std::wstring>& labels,
+                                int activeIdx, int hoverIdx, bool darkTheme,
+                                float fontPx = 12.5f, bool showPointer = true);
+    static void iosScrubBar(Gdiplus::Graphics& g, const Gdiplus::RectF& trackRc, float progress01,
+                            const Gdiplus::Color& fillCol = Gdiplus::Color(255, 28, 28, 34));
+    static void specCalloutTag(Gdiplus::Graphics& g, const Gdiplus::PointF& center,
+                               const std::wstring& text,
+                               const Gdiplus::Color& bg = Gdiplus::Color(255, 255, 255, 255),
+                               const Gdiplus::Color& fg = Gdiplus::Color(255, 24, 24, 32),
+                               float fontPx = 11.5f);
 
     enum class FontRole {
         Heavy,      // Mac 重黑体大数字/核心指标（PingFang SC Semibold / Noto Sans SC Black）

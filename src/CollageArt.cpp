@@ -114,6 +114,189 @@ void CollageArt::iosSwitch(Gdiplus::Graphics& g, const Gdiplus::RectF& rc, float
     g.FillEllipse(&knob, x, rc.Y + pad, d, d);
 }
 
+void CollageArt::iosCard(Gdiplus::Graphics& g, const Gdiplus::RectF& rc, float radius,
+                         const Gdiplus::Color& fillCol, float shadowSpread, BYTE shadowAlpha) {
+    if (shadowSpread > 0.5f && shadowAlpha > 0) {
+        softShadow(g, rc, radius, shadowSpread, shadowAlpha);
+    }
+    Gdiplus::SolidBrush bg(fillCol);
+    fillRound(g, bg, rc, radius);
+    Gdiplus::Pen border(Gdiplus::Color(32, 15, 20, 35), 1.0f);
+    strokeRound(g, border, rc, radius);
+}
+
+void CollageArt::iosTwoToneWidget(Gdiplus::Graphics& g, const Gdiplus::RectF& rc, float radius, float headerH,
+                                  const Gdiplus::Color& headerCol, const Gdiplus::Color& bodyCol) {
+    softShadow(g, rc, radius, 10.0f, 38);
+    Gdiplus::GraphicsState st = g.Save();
+    Gdiplus::GraphicsPath clip;
+    addRoundRect(clip, rc, radius);
+    g.SetClip(&clip, Gdiplus::CombineModeIntersect);
+
+    Gdiplus::SolidBrush bodyBr(bodyCol);
+    g.FillRectangle(&bodyBr, rc);
+    Gdiplus::SolidBrush headBr(headerCol);
+    g.FillRectangle(&headBr, Gdiplus::RectF(rc.X, rc.Y, rc.Width, headerH));
+
+    g.Restore(st);
+    Gdiplus::Pen rim(Gdiplus::Color(28, 0, 40, 90), 1.0f);
+    strokeRound(g, rim, rc, radius);
+}
+
+void CollageArt::iosFolderWidget(Gdiplus::Graphics& g, const Gdiplus::RectF& rc,
+                                 const Gdiplus::Color& tabCol, const Gdiplus::Color& bodyCol) {
+    softShadow(g, rc, 14.0f, 10.0f, 36);
+    // 后层文件夹顶舌标签（对应图2右侧蓝色 macOS/iOS 文件夹）
+    Gdiplus::RectF backTab(rc.X, rc.Y, rc.Width * 0.42f, 24.0f);
+    Gdiplus::SolidBrush tabBr(tabCol);
+    fillRound(g, tabBr, backTab, 9.0f);
+    Gdiplus::RectF backBar(rc.X, rc.Y + 8.0f, rc.Width, 22.0f);
+    fillRound(g, tabBr, backBar, 10.0f);
+
+    Gdiplus::RectF frontBody(rc.X, rc.Y + 14.0f, rc.Width, rc.Height - 14.0f);
+    Gdiplus::LinearGradientBrush bodyGrad(
+        Gdiplus::PointF(frontBody.X, frontBody.Y),
+        Gdiplus::PointF(frontBody.X, frontBody.GetBottom()),
+        lerp(bodyCol, Gdiplus::Color(255, 255, 255, 255), 0.25f),
+        bodyCol);
+    fillRound(g, bodyGrad, frontBody, 13.0f);
+
+    // 底部两道精致高光压线（图2文件夹标志性细节）
+    Gdiplus::Pen hiLine(Gdiplus::Color(115, 255, 255, 255), 1.2f);
+    g.DrawLine(&hiLine, frontBody.X + 8.0f, frontBody.GetBottom() - 10.0f,
+               frontBody.GetRight() - 8.0f, frontBody.GetBottom() - 10.0f);
+    g.DrawLine(&hiLine, frontBody.X + 8.0f, frontBody.GetBottom() - 6.0f,
+               frontBody.GetRight() - 8.0f, frontBody.GetBottom() - 6.0f);
+
+    Gdiplus::Pen rim(Gdiplus::Color(40, 0, 70, 140), 1.0f);
+    strokeRound(g, rim, frontBody, 13.0f);
+}
+
+void CollageArt::iosSegmentedBar(Gdiplus::Graphics& g, const Gdiplus::RectF& rc,
+                                 const std::vector<std::wstring>& labels,
+                                 int activeIdx, int hoverIdx, bool darkTheme,
+                                 float fontPx, bool showPointer) {
+    if (labels.empty()) return;
+    float radius = (std::min)(11.0f, rc.Height * 0.34f);
+    softShadow(g, rc, radius, 8.0f, darkTheme ? 48 : 30);
+
+    Gdiplus::Color barBg   = darkTheme ? Gdiplus::Color(255, 16, 16, 20) : Gdiplus::Color(255, 255, 255, 255);
+    Gdiplus::Color actBg   = darkTheme ? Dopamine::IosBlue() : Gdiplus::Color(255, 22, 22, 26);
+    Gdiplus::Color hovBg   = darkTheme ? Gdiplus::Color(255, 38, 38, 46) : Gdiplus::Color(255, 242, 244, 248);
+    Gdiplus::Color normTxt = darkTheme ? Gdiplus::Color(255, 255, 255, 255) : Gdiplus::Color(255, 24, 24, 30);
+    Gdiplus::Color actTxt  = Gdiplus::Color(255, 255, 255, 255);
+    Gdiplus::Color divCol  = darkTheme ? Gdiplus::Color(55, 255, 255, 255) : Gdiplus::Color(255, 224, 226, 232);
+
+    Gdiplus::SolidBrush barBr(barBg);
+    fillRound(g, barBr, rc, radius);
+
+    int n = static_cast<int>(labels.size());
+    float segW = rc.Width / static_cast<float>(n);
+
+    // 裁剪在胶囊内绘制激活段与悬停段（完美对应图2 Cut | Copy | Paste | Replace...）
+    {
+        Gdiplus::GraphicsState st = g.Save();
+        Gdiplus::GraphicsPath clip;
+        addRoundRect(clip, rc, radius);
+        g.SetClip(&clip, Gdiplus::CombineModeIntersect);
+
+        for (int i = 0; i < n; ++i) {
+            Gdiplus::RectF sRc(rc.X + i * segW, rc.Y, segW, rc.Height);
+            if (i == activeIdx) {
+                Gdiplus::SolidBrush ab(actBg);
+                g.FillRectangle(&ab, sRc);
+            } else if (i == hoverIdx) {
+                Gdiplus::SolidBrush hb(hovBg);
+                g.FillRectangle(&hb, sRc);
+            }
+        }
+
+        Gdiplus::Pen divPen(divCol, 1.0f);
+        for (int i = 1; i < n; ++i) {
+            float dx = rc.X + i * segW;
+            g.DrawLine(&divPen, dx, rc.Y + 5.0f, dx, rc.GetBottom() - 5.0f);
+        }
+        g.Restore(st);
+    }
+
+    Gdiplus::Pen rimPen(darkTheme ? Gdiplus::Color(90, 0, 0, 0) : Gdiplus::Color(42, 15, 20, 35), 1.0f);
+    strokeRound(g, rimPen, rc, radius);
+
+    // 激活项底部的标志性小三角指针 ▼（对应图2 Popover 菜单小尖角！）
+    if (showPointer && activeIdx >= 0 && activeIdx < n) {
+        float cx = rc.X + (activeIdx + 0.5f) * segW;
+        float by = rc.GetBottom();
+        Gdiplus::PointF tri[3] = {
+            Gdiplus::PointF(cx - 5.5f, by - 0.5f),
+            Gdiplus::PointF(cx + 5.5f, by - 0.5f),
+            Gdiplus::PointF(cx, by + 5.5f)
+        };
+        Gdiplus::SolidBrush ptrBr(actBg);
+        g.FillPolygon(&ptrBr, tri, 3);
+    }
+
+    auto f = createCjkFont(FontRole::Poster, fontPx, Gdiplus::FontStyleBold);
+    Gdiplus::StringFormat cFmt;
+    cFmt.SetAlignment(Gdiplus::StringAlignmentCenter);
+    cFmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
+    cFmt.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
+
+    Gdiplus::SolidBrush normBr(normTxt);
+    Gdiplus::SolidBrush actBr(actTxt);
+    for (int i = 0; i < n; ++i) {
+        Gdiplus::RectF sRc(rc.X + i * segW, rc.Y, segW, rc.Height);
+        g.DrawString(labels[static_cast<size_t>(i)].c_str(), -1, f.get(), sRc, &cFmt,
+                     (i == activeIdx) ? &actBr : &normBr);
+    }
+}
+
+void CollageArt::iosScrubBar(Gdiplus::Graphics& g, const Gdiplus::RectF& trackRc, float progress01,
+                             const Gdiplus::Color& fillCol) {
+    float p = clamp01(progress01);
+    float cy = trackRc.Y + trackRc.Height * 0.5f;
+    float barH = 3.2f;
+
+    Gdiplus::SolidBrush bgBr(Gdiplus::Color(255, 218, 220, 226));
+    fillRound(g, bgBr, Gdiplus::RectF(trackRc.X, cy - barH * 0.5f, trackRc.Width, barH), barH * 0.5f);
+
+    float fillW = trackRc.Width * p;
+    if (fillW > 1.0f) {
+        Gdiplus::SolidBrush fgBr(fillCol);
+        fillRound(g, fgBr, Gdiplus::RectF(trackRc.X, cy - barH * 0.5f, fillW, barH), barH * 0.5f);
+    }
+
+    // 图2 Apple Music 播放器标志性实心小圆点滑块 ●
+    float thumbR = 4.6f;
+    float tx = trackRc.X + fillW;
+    Gdiplus::SolidBrush sh(Gdiplus::Color(40, 0, 0, 0));
+    g.FillEllipse(&sh, tx - thumbR, cy - thumbR + 1.0f, thumbR * 2.0f, thumbR * 2.0f);
+    Gdiplus::SolidBrush thumbBr(fillCol);
+    g.FillEllipse(&thumbBr, tx - thumbR, cy - thumbR, thumbR * 2.0f, thumbR * 2.0f);
+}
+
+void CollageArt::specCalloutTag(Gdiplus::Graphics& g, const Gdiplus::PointF& center,
+                                const std::wstring& text,
+                                const Gdiplus::Color& bg, const Gdiplus::Color& fg, float fontPx) {
+    // 对应图4 CLAIM CHECK 海报四周的纯白直角/微圆角工业材质标注贴条 [ FROSTED ACRYLIC ]
+    auto f = createCjkFont(FontRole::Heavy, fontPx, Gdiplus::FontStyleBold);
+    Gdiplus::RectF m;
+    g.MeasureString(text.c_str(), -1, f.get(), Gdiplus::PointF(0.0f, 0.0f), &m);
+    float w = m.Width + 18.0f;
+    float h = fontPx + 11.0f;
+    Gdiplus::RectF rc(center.X - w * 0.5f, center.Y - h * 0.5f, w, h);
+
+    softShadow(g, rc, 4.0f, 6.0f, 34);
+    Gdiplus::SolidBrush bgBr(bg);
+    fillRound(g, bgBr, rc, 4.0f);
+
+    Gdiplus::SolidBrush fgBr(fg);
+    Gdiplus::StringFormat fmt;
+    fmt.SetAlignment(Gdiplus::StringAlignmentCenter);
+    fmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
+    fmt.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
+    g.DrawString(text.c_str(), -1, f.get(), rc, &fmt, &fgBr);
+}
+
 // ==================== 苹果风 + 美式拼贴字体族 ====================
 
 const wchar_t* CollageArt::bubbleFamily() {
