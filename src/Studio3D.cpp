@@ -134,23 +134,19 @@ Gdiplus::Color Camera3D::shadeColor(const Gdiplus::Color& baseCol,
     float diffRim    = (std::max)(0.0f, Vec3::dot(N, rimLight));
     float diffBounce = (std::max)(0.0f, Vec3::dot(N, bounceLight));
 
-    bool metallic = (specularStrength >= 0.44f);
-    float ambient = metallic ? 0.38f : 0.46f;
-    float lightFactor = ambient + (metallic ? 0.62f : 0.50f) * diffKey +
-                        0.22f * diffRim + 0.14f * diffBounce;
+    bool glossy = (specularStrength >= 0.32f);
+    float ambient = 0.50f;
+    float lightFactor = ambient + 0.44f * diffKey + 0.18f * diffRim + 0.10f * diffBounce;
 
-    // 鲜明 Blinn-Phong 高光（金属带色高光 + 亮面漆白高光）
+    // 柔和清晰的 Blinn-Phong 柔光高光（干净潮玩塑料/烤漆质感，告别生硬假铬色带）
     Vec3 halfKey = (keyLight + viewDir).normalized();
     float specAngle = (std::max)(0.0f, Vec3::dot(N, halfKey));
-    float specPow = metallic ? 28.0f : 18.0f;
-    float specAmt = std::pow(specAngle, specPow) * specularStrength;
+    float specPow = glossy ? 22.0f : 14.0f;
+    float specAmt = std::pow(specAngle, specPow) * (std::min)(0.34f, specularStrength * 0.72f);
 
-    // 轮廓菲涅尔亮边
-    float fresnel = std::pow(1.0f - (std::max)(0.0f, N.z), 3.0f) * (metallic ? 0.34f : 0.16f);
-
-    float r = baseCol.GetR() * lightFactor + (metallic ? (baseCol.GetR() * 0.5f + 128.0f) : 255.0f) * specAmt + 210.0f * fresnel;
-    float g = baseCol.GetG() * lightFactor + (metallic ? (baseCol.GetG() * 0.5f + 128.0f) : 255.0f) * specAmt + 225.0f * fresnel;
-    float b = baseCol.GetB() * lightFactor + (metallic ? (baseCol.GetB() * 0.5f + 128.0f) : 255.0f) * specAmt + 255.0f * fresnel;
+    float r = baseCol.GetR() * lightFactor + 255.0f * specAmt;
+    float g = baseCol.GetG() * lightFactor + 255.0f * specAmt;
+    float b = baseCol.GetB() * lightFactor + 255.0f * specAmt;
 
     return Gdiplus::Color(baseCol.GetA(), clampByte(r), clampByte(g), clampByte(b));
 }
@@ -201,32 +197,27 @@ void Studio3DCanvas::addQuad(const Vec3& p0,
                                      cmd.fillCol.GetR(), cmd.fillCol.GetG(), cmd.fillCol.GetB());
     }
 
-    // 计算图4 级金属/亮面渐变光泽色阶
-    cmd.isMetallic = (specular >= 0.44f);
-    cmd.hasSheen   = !translucent && (specular >= 0.16f);
+    // 清爽柔和的潮玩哑光/缎面微渐变（彻底移除生硬 4 段假金属铬条纹）
+    cmd.isMetallic = false;
+    cmd.hasSheen   = !translucent && (specular >= 0.22f);
     if (cmd.hasSheen) {
-        float hiBoost = cmd.isMetallic ? 0.48f : 0.24f;
-        float midBoost = cmd.isMetallic ? 0.66f : 0.0f;
-        float dkFactor = cmd.isMetallic ? 0.62f : 0.78f;
-        cmd.sheenLight = CollageArt::lerp(cmd.fillCol, Gdiplus::Color(cmd.fillCol.GetA(), 255, 255, 255), hiBoost);
-        cmd.sheenMid   = cmd.isMetallic
-            ? CollageArt::lerp(cmd.fillCol, Gdiplus::Color(cmd.fillCol.GetA(), 255, 255, 255), midBoost)
-            : cmd.fillCol;
-        cmd.sheenDark  = CollageArt::darker(cmd.fillCol, dkFactor);
+        cmd.sheenLight = CollageArt::lerp(cmd.fillCol, Gdiplus::Color(cmd.fillCol.GetA(), 255, 255, 255), 0.14f);
+        cmd.sheenMid   = cmd.fillCol;
+        cmd.sheenDark  = CollageArt::darker(cmd.fillCol, 0.90f);
     }
 
     cmd.strokeW = strokeW;
-    cmd.hasRimEdge = (strokeW > 0.05f && !translucent && n.y > 0.15f);
+    cmd.hasRimEdge = false;
     if (strokeW > 0.05f) {
         if (translucent) {
             cmd.strokeCol = Gdiplus::Color((std::min)(255, static_cast<int>(color.GetA()) + 55), 255, 255, 255);
         } else {
-            // 图4 级材质同色深边（告别生硬纯黑卡通描边，让高饱和金属与烤漆质感通透！）
-            cmd.strokeCol = Gdiplus::Color(125,
-                                           static_cast<BYTE>(cmd.fillCol.GetR() * 0.36f),
-                                           static_cast<BYTE>(cmd.fillCol.GetG() * 0.36f),
-                                           static_cast<BYTE>(cmd.fillCol.GetB() * 0.36f));
-            cmd.strokeW   = (std::min)(1.0f, strokeW * 0.82f);
+            // 柔和材质同色深边，保持立体辨识度又不显生硬
+            cmd.strokeCol = Gdiplus::Color(135,
+                                           static_cast<BYTE>(cmd.fillCol.GetR() * 0.42f),
+                                           static_cast<BYTE>(cmd.fillCol.GetG() * 0.42f),
+                                           static_cast<BYTE>(cmd.fillCol.GetB() * 0.42f));
+            cmd.strokeW   = (std::min)(1.05f, strokeW * 0.85f);
         }
     } else {
         cmd.strokeCol = cmd.fillCol;
@@ -358,18 +349,18 @@ void Studio3DCanvas::addCylinder(const Vec3& center,
         for (int i = 0; i < segments; ++i) {
             cmd.poly[static_cast<size_t>(i)] = cam_.project(ring[static_cast<size_t>(i)]);
         }
-        cmd.fillCol    = cam_.shadeColor(color, n, specular * 1.3f);
-        cmd.isMetallic = (specular >= 0.40f);
-        cmd.hasSheen   = (specular >= 0.16f);
-        cmd.sheenLight = CollageArt::lerp(cmd.fillCol, Gdiplus::Color(cmd.fillCol.GetA(), 255, 255, 255), cmd.isMetallic ? 0.52f : 0.28f);
-        cmd.sheenMid   = cmd.isMetallic ? CollageArt::lerp(cmd.fillCol, Gdiplus::Color(cmd.fillCol.GetA(), 255, 255, 255), 0.72f) : cmd.fillCol;
-        cmd.sheenDark  = CollageArt::darker(cmd.fillCol, cmd.isMetallic ? 0.60f : 0.78f);
-        cmd.strokeCol  = Gdiplus::Color(125,
-                                        static_cast<BYTE>(cmd.fillCol.GetR() * 0.36f),
-                                        static_cast<BYTE>(cmd.fillCol.GetG() * 0.36f),
-                                        static_cast<BYTE>(cmd.fillCol.GetB() * 0.36f));
-        cmd.strokeW    = 0.9f;
-        cmd.hasRimEdge = true;
+        cmd.fillCol    = cam_.shadeColor(color, n, specular * 1.1f);
+        cmd.isMetallic = false;
+        cmd.hasSheen   = (specular >= 0.22f);
+        cmd.sheenLight = CollageArt::lerp(cmd.fillCol, Gdiplus::Color(cmd.fillCol.GetA(), 255, 255, 255), 0.14f);
+        cmd.sheenMid   = cmd.fillCol;
+        cmd.sheenDark  = CollageArt::darker(cmd.fillCol, 0.90f);
+        cmd.strokeCol  = Gdiplus::Color(135,
+                                        static_cast<BYTE>(cmd.fillCol.GetR() * 0.42f),
+                                        static_cast<BYTE>(cmd.fillCol.GetG() * 0.42f),
+                                        static_cast<BYTE>(cmd.fillCol.GetB() * 0.42f));
+        cmd.strokeW    = 0.95f;
+        cmd.hasRimEdge = false;
         cmds_.push_back(std::move(cmd));
     };
 

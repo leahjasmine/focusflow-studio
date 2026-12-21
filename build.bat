@@ -31,7 +31,7 @@ set "VSCMD_START_DIR=%~dp0"
 call "D:\C++\VC\Auxiliary\Build\vcvars64.bat" >nul
 cd /d "%~dp0"
 if not exist build_obj mkdir build_obj
-cl /nologo /EHsc /std:c++17 /utf-8 /W3 /O2 /DUNICODE /D_UNICODE /DNOMINMAX /Iinclude /I"D:\Windows Kits\10\Include\10.0.26100.0\ucrt" /I"D:\Windows Kits\10\Include\10.0.26100.0\um" /I"D:\Windows Kits\10\Include\10.0.26100.0\shared" /I"D:\Windows Kits\10\Include\10.0.26100.0\winrt" /Fo:build_obj\ src\StringUtils.cpp src\CollageArt.cpp src\Studio3D.cpp src\StudyScenes.cpp src\StudyTasks.cpp src\PomodoroTimer.cpp src\AmbientAudio.cpp src\MusicPlayer.cpp src\FileStorage.cpp src\StudyRoomManager.cpp src\InputDialog.cpp src\MainWindow.cpp src\main.cpp /Fe:FocusFlowStudio.exe /link /SUBSYSTEM:WINDOWS /LIBPATH:"D:\Windows Kits\10\Lib\10.0.26100.0\ucrt\x64" /LIBPATH:"D:\Windows Kits\10\Lib\10.0.26100.0\um\x64" gdiplus.lib comctl32.lib comdlg32.lib gdi32.lib user32.lib winmm.lib
+cl /nologo /EHsc /std:c++17 /utf-8 /W3 /O2 /DUNICODE /D_UNICODE /DNOMINMAX /Iinclude /I"D:\Windows Kits\10\Include\10.0.26100.0\ucrt" /I"D:\Windows Kits\10\Include\10.0.26100.0\um" /I"D:\Windows Kits\10\Include\10.0.26100.0\shared" /I"D:\Windows Kits\10\Include\10.0.26100.0\winrt" /Fo:build_obj\ src\StringUtils.cpp src\CollageArt.cpp src\Studio3D.cpp src\StudyScenes.cpp src\StudyTasks.cpp src\PomodoroTimer.cpp src\AmbientAudio.cpp src\MusicPlayer.cpp src\FileStorage.cpp src\StudyRoomManager.cpp src\InputDialog.cpp src\MainWindow.cpp src\main.cpp /Fe:FocusFlowStudio.exe /link /SUBSYSTEM:WINDOWS /LIBPATH:"D:\Windows Kits\10\Lib\10.0.26100.0\ucrt\x64" /LIBPATH:"D:\Windows Kits\10\Lib\10.0.26100.0\um\x64" gdiplus.lib comctl32.lib comdlg32.lib gdi32.lib user32.lib winmm.lib shell32.lib
 if %ERRORLEVEL% EQU 0 goto :SUCCESS
 exit /b 1
 

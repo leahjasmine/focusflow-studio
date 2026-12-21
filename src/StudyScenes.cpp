@@ -204,7 +204,7 @@ void ExamDeskScene::renderAmbientMotion(Gdiplus::Graphics& g,
                                 Dopamine::Tomato(),
                                 Dopamine::Cobalt(), Gdiplus::Color(255, 255, 255, 255),
                                 L"DINER DESK:", L"50M", L"'26",
-                                L"ANODIZED METAL", L"CHROME KEYCAPS");
+                                L"3D MACROPAD", L"PBT KEYCAPS");
 }
 
 void ExamDeskScene::renderHeroTotem(Gdiplus::Graphics& g,
