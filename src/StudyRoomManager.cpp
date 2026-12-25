@@ -114,7 +114,7 @@ void StudyRoomManager::setActiveSceneIndex(int index) {
         !scenes_[static_cast<size_t>(wrapped)]->isSummaryOverviewScene()) {
         lastStudySceneIndex_ = wrapped;
     }
-    FileStorage::saveConfig(configPath_, config_);
+    saveAll();
 }
 
 int StudyRoomManager::quickAddTask(const std::wstring& rawInput, const std::wstring& defaultSubjectTag) {
@@ -278,7 +278,7 @@ bool StudyRoomManager::hasRunningStudyTimer(std::wstring* outSceneName) const {
 void StudyRoomManager::applyCustomFocusMinutes(int minutes) {
     getTimer().setFocusDurationMinutes(minutes);
     config_.defaultFocusMinutes = minutes;
-    FileStorage::saveConfig(configPath_, config_);
+    saveAll();
 }
 
 int StudyRoomManager::getSceneFocusedMinutes(size_t sceneIndex) const {
@@ -381,7 +381,7 @@ void StudyRoomManager::setExamTargetDate(const std::wstring& dateStr) {
     }
     config_.examDate = clean;
     syncAllScenesLiveStats();
-    FileStorage::saveConfig(configPath_, config_);
+    saveAll();
 }
 
 int StudyRoomManager::getDaysUntilExam() const {

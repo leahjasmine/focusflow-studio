@@ -65,8 +65,8 @@ bool InputDialog::run() {
 
     RECT prc = {200, 200, 900, 700};
     if (parent_ && IsWindow(parent_)) GetWindowRect(parent_, &prc);
-    int w = 452;
-    int h = 210;
+    int w = 520;
+    int h = 230;
     int x = prc.left + ((prc.right - prc.left) - w) / 2;
     int y = prc.top + ((prc.bottom - prc.top) - h) / 2;
 
@@ -108,28 +108,28 @@ LRESULT CALLBACK InputDialog::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
         case WM_CREATE: {
             HINSTANCE hInst = GetModuleHandleW(nullptr);
             HWND hLbl = CreateWindowExW(0, L"STATIC", self->label_.c_str(),
-                                        WS_CHILD | WS_VISIBLE,
-                                        22, 18, 400, 28, hwnd, nullptr, hInst, nullptr);
+                                        WS_CHILD | WS_VISIBLE | SS_LEFT,
+                                        24, 18, 464, 46, hwnd, nullptr, hInst, nullptr);
             SendMessageW(hLbl, WM_SETFONT, reinterpret_cast<WPARAM>(self->hFont_), TRUE);
 
             self->edtInput_ = CreateWindowExW(
                 WS_EX_CLIENTEDGE, L"EDIT", self->value_.c_str(),
                 WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL,
-                22, 54, 392, 32, hwnd,
+                24, 72, 464, 34, hwnd,
                 reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_PROMPT_EDIT)), hInst, nullptr);
             SendMessageW(self->edtInput_, WM_SETFONT, reinterpret_cast<WPARAM>(self->hFont_), TRUE);
 
             HWND hOk = CreateWindowExW(
                 0, L"BUTTON", L"确定",
                 WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON,
-                214, 110, 96, 34, hwnd,
+                284, 126, 98, 36, hwnd,
                 reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_PROMPT_OK)), hInst, nullptr);
             SendMessageW(hOk, WM_SETFONT, reinterpret_cast<WPARAM>(self->hFont_), TRUE);
 
             HWND hCancel = CreateWindowExW(
                 0, L"BUTTON", L"取消",
                 WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
-                318, 110, 96, 34, hwnd,
+                390, 126, 98, 36, hwnd,
                 reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_PROMPT_CANCEL)), hInst, nullptr);
             SendMessageW(hCancel, WM_SETFONT, reinterpret_cast<WPARAM>(self->hFont_), TRUE);
 

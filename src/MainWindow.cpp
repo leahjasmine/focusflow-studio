@@ -2264,15 +2264,19 @@ void MainWindow::actionCustomExamDate() {
     if (!InputDialog::promptText(
             hwnd_,
             L"设置考研目标日倒计时",
-            L"请输入考研初试或目标日期（严格格式 YYYY-MM-DD，如 2026-12-20）：",
+            L"请输入考研初试或目标日期（严格格式 YYYY-MM-DD，如 2027-12-20）：\r\n修改后将立即自动存档。",
             manager_.getConfig().examDate,
             out)) {
         return;
     }
     try {
         manager_.setExamTargetDate(out);
+        manager_.saveAll();
         invalidateBackdropCaches();
         InvalidateRect(hwnd_, nullptr, FALSE);
+        std::wstring msg = L"考研目标日已更新并自动存档：\r\n" + manager_.getConfig().examDate +
+                           L"（距考研还有 " + std::to_wstring(manager_.getDaysUntilExam()) + L" 天）";
+        MessageBoxW(hwnd_, msg.c_str(), L"日期已更新并存档", MB_OK | MB_ICONINFORMATION);
     } catch (const FocusException& ex) {
         MessageBoxW(hwnd_, StringUtils::toWide(ex.what()).c_str(),
                     L"日期格式异常拦截 [ERR_INVALID_INPUT]", MB_OK | MB_ICONWARNING);
