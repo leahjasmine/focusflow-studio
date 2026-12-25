@@ -165,10 +165,10 @@ Camera3D buildStage3DCamera(float centerX,
 
 ScenePalette ExamDeskScene::getPalette() const {
     return {
-        Gdiplus::Color(255, 86, 234, 120),  // 图1 左下荧光苹果绿高饱和多巴胺底色！
+        Gdiplus::Color(255, 255, 238, 206), // 美式复古餐厅奶油瓷砖底（彻底替换绿色，建模不变！）
         Dopamine::Paper(),
+        Dopamine::Tomato(),
         Dopamine::Cobalt(),
-        Dopamine::Pink(),
         Dopamine::Sunny(),
         Dopamine::Cobalt()
     };
@@ -179,17 +179,28 @@ void ExamDeskScene::renderCollageLogo(Gdiplus::Graphics& g,
                                       bool isActive,
                                       bool isHovered,
                                       float /*timeSec*/) const {
-    drawIosDopamineBadge(g, rc, Gdiplus::Color(255, 42, 206, 98), L"EXAM", L"深夜考研室", isActive, isHovered);
+    drawIosDopamineBadge(g, rc, Dopamine::Tomato(), L"EXAM", L"深夜考研室", isActive, isHovered);
 }
 
 void ExamDeskScene::renderAmbientMotion(Gdiplus::Graphics& g,
                                         const Gdiplus::RectF& stageRc,
                                         float /*timeSec*/) const {
-    CollageArt::gridPaper(g, stageRc, 34.0f, Gdiplus::Color(36, 20, 60, 180));
+    // 美式 Diner 瓷砖细格 + 上下红白棋盘格腰线 + 樱桃红/钴蓝/亮黄多巴胺撞色
+    CollageArt::gridPaper(g, stageRc, 34.0f, Gdiplus::Color(32, 224, 52, 56));
+    CollageArt::checker(g, Gdiplus::RectF(stageRc.X, stageRc.Y + 66.0f, stageRc.Width, 14.0f),
+                        14.0f, Gdiplus::Color(215, 236, 44, 52), Gdiplus::Color(235, 255, 252, 244));
+    CollageArt::checker(g, Gdiplus::RectF(stageRc.X, stageRc.GetBottom() - 28.0f, stageRc.Width, 16.0f),
+                        16.0f, Gdiplus::Color(195, 236, 44, 52), Gdiplus::Color(225, 255, 252, 244));
+
+    Gdiplus::SolidBrush cobDot(Gdiplus::Color(46, 25, 62, 238));
+    g.FillEllipse(&cobDot, stageRc.X - 42.0f, stageRc.Y + 128.0f, 180.0f, 180.0f);
+    Gdiplus::SolidBrush sunDot(Gdiplus::Color(58, 255, 222, 16));
+    g.FillEllipse(&sunDot, stageRc.GetRight() - 150.0f, stageRc.Y + 116.0f, 200.0f, 200.0f);
+
     drawDopamineEditorialPoster(g, stageRc,
-                                Dopamine::Cobalt(),
-                                Dopamine::Pink(), Gdiplus::Color(255, 255, 255, 255),
-                                L"DEEP WORK:", L"50M", L"'26",
+                                Dopamine::Tomato(),
+                                Dopamine::Cobalt(), Gdiplus::Color(255, 255, 255, 255),
+                                L"DINER DESK:", L"50M", L"'26",
                                 L"3D MACROPAD", L"PBT KEYCAPS");
 }
 
