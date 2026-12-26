@@ -2264,7 +2264,7 @@ void MainWindow::actionCustomExamDate() {
     if (!InputDialog::promptText(
             hwnd_,
             L"设置考研目标日倒计时",
-            L"请输入考研初试或目标日期（严格格式 YYYY-MM-DD，如 2027-12-20）：\r\n修改后将立即自动存档。",
+            L"请输入考研目标日期（YYYY-MM-DD，如 2027-12-20）\r\n点击确定后将立即自动存档：",
             manager_.getConfig().examDate,
             out)) {
         return;
