@@ -11,7 +11,7 @@
 | :--- | :--- |
 | **课程名称** | （C++）程序设计 |
 | **系统名称** | FocusFlow Studio —— 美式多巴胺考研自习室 & 五月天 MojoFamily 音乐木屋 |
-| **小组成员 1** | 李文清（学号：`202406318107` · 班级：`[请填写班级]` · GitHub：`leahjasmine`） |
+| **小组成员 1** | 李文清（学号：`202405318107` · 专业班级：`数字媒体技术 241 班` · GitHub：`leahjasmine`） |
 | **小组成员 2** | 甜甜（姓名：`[请填写姓名]` · 学号：`[请填写学号]` · 班级：`[请填写班级]` · GitHub：`xtiantian784-ui`） |
 | **GitHub 仓库** | https://github.com/leahjasmine/focusflow-studio |
 | **Gitee 仓库** | `[按文末 3 步命令推送至 Gitee 后在此粘贴仓库链接]` |
