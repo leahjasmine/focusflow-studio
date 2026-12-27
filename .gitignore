@@ -1,4 +1,6 @@
 build_obj/
+~$*
+*.tmp
 x64/
 Debug/
 Release/
