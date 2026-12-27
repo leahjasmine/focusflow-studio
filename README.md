@@ -11,10 +11,10 @@
 | :--- | :--- |
 | **课程名称** | （C++）程序设计 |
 | **系统名称** | FocusFlow Studio —— 美式多巴胺考研自习室 & 五月天 MojoFamily 音乐木屋 |
-| **小组成员 1** | 李文清（学号：`202405318107` · 专业班级：`数字媒体技术 241 班` · GitHub：`leahjasmine`） |
-| **小组成员 2** | 项甜甜（学号：`202405318115` · GitHub：`xtiantian784-ui`） |
+| **小组成员 1** | 李文清（学号：`202405318107` · 专业班级：`数字媒体技术 241 班` · Gitee：https://gitee.com/leahjasmine · GitHub：https://github.com/leahjasmine） |
+| **小组成员 2** | 项甜甜（学号：`202405318115` · Gitee：https://gitee.com/xtiantian784 · GitHub：https://github.com/xtiantian784-ui） |
 | **GitHub 仓库** | https://github.com/leahjasmine/focusflow-studio |
-| **Gitee 仓库** | `https://gitee.com/leahjasmine/focusflow-studio` |
+| **Gitee 仓库** | https://gitee.com/leahjasmine/focusflow-studio |
 | **开发与运行环境** | Windows 10/11 · C++17 · MSVC（Visual Studio 2022/2026）或 MinGW `g++` · 原生 Win32 + GDI+ |
 
 ---
@@ -94,5 +94,5 @@ FocusFlowStudio/
 
 | 成员 | GitHub 账号 | 核心负责模块与面向对象类 |
 | :--- | :--- | :--- |
-| **李文清**（核心与架构） | `leahjasmine` | 整体面向对象架构设计、`StudyScene` 六大场景多态体系、`Studio3D` 三维动态建模引擎、`CollageArt` 与 `iOS Core` UI 组件库、`MaydayCabinScene` 与 `MusicPlayer` / `AmbientAudio`、中文路径 `<fstream>` 修复、双缓冲预烘焙性能优化与三重打卡防刷拦截 |
-| **甜甜**（协作与功能） | `xtiantian784-ui` | CSV 考研周报汇总统计表导出、全局快捷键（`1~6` / `Ctrl+S` / `Ctrl+E`）、番茄钟百分比文案与窗口关闭防误触保护、深夜考研室美式复古餐厅配色更新、日期弹窗排版与全操作实时存档完善、小组分工文档整理 |
+| **李文清**（核心与架构） | Gitee：`leahjasmine` / GitHub：`leahjasmine` | 整体面向对象架构设计、`StudyScene` 六大场景多态体系、`Studio3D` 三维动态建模引擎、`CollageArt` 与 `iOS Core` UI 组件库、`MaydayCabinScene` 与 `MusicPlayer` / `AmbientAudio`、中文路径 `<fstream>` 修复、双缓冲预烘焙性能优化与三重打卡防刷拦截 |
+| **项甜甜**（协作与功能） | Gitee：`xtiantian784` / GitHub：`xtiantian784-ui` | CSV 考研周报汇总统计表导出、全局快捷键（`1~6` / `Ctrl+S` / `Ctrl+E`）、番茄钟百分比文案与窗口关闭防误触保护、深夜考研室美式复古餐厅配色更新、日期弹窗排版与全操作实时存档完善、小组分工文档整理 |
